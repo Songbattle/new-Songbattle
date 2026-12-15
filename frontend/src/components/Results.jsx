@@ -5,6 +5,15 @@ function Results({ tracks, albumName, shareUrl, album }) {
   const [uploadedUrl, setUploadedUrl] = useState(null)
   const [rankedItems, setRankedItems] = useState([])
   const [imageState, setImageState] = useState('loading') // loading | ready | failed
+  const [zoomed, setZoomed] = useState(false)
+
+  // Close the enlarged image with Escape
+  useEffect(() => {
+    if (!zoomed) return
+    const onKey = (e) => e.key === 'Escape' && setZoomed(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [zoomed])
 
   useEffect(() => {
     generateImage()
@@ -171,7 +180,7 @@ function Results({ tracks, albumName, shareUrl, album }) {
           <div className={`result-image-wrap ${imageState === 'ready' ? 'ready' : ''}`}>
             {imageState === 'loading' && <div className="result-image-loading">Creating your ranking image…</div>}
             {imageUrl && (
-              <a href={imageUrl} target="_blank" rel="noopener noreferrer" title="Open full size">
+              <button type="button" className="result-image-button" onClick={() => setZoomed(true)} title="Enlarge">
                 <img
                   className="result-image"
                   src={imageUrl}
@@ -179,11 +188,20 @@ function Results({ tracks, albumName, shareUrl, album }) {
                   onLoad={() => setImageState('ready')}
                   onError={() => setImageState('failed')}
                 />
-              </a>
+              </button>
             )}
           </div>
         )}
         {imageState === 'failed' && textResults}
+
+        {zoomed && imageUrl && (
+          <div className="result-lightbox" role="dialog" aria-modal="true" onClick={() => setZoomed(false)}>
+            <img src={imageUrl} alt="" />
+            <button type="button" className="result-lightbox-close" aria-label="Close" onClick={() => setZoomed(false)}>
+              ×
+            </button>
+          </div>
+        )}
 
         <div className="share-area">
           {imageUrl && (
