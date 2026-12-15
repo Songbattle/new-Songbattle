@@ -32,6 +32,14 @@ function formatRemaining(expiry, now) {
   return `in ${min} min ${sec.toString().padStart(2, '0')} s`
 }
 
+function formatDaysLeft(expiry, now) {
+  const ms = new Date(expiry).getTime() - now
+  if (ms <= 0) return 'expired'
+  const days = Math.floor(ms / 86400000)
+  if (days >= 1) return `in ${days} day${days === 1 ? '' : 's'}`
+  return `in ${Math.floor(ms / 3600000)} h`
+}
+
 function Admin() {
   const [me, setMe] = useState(null)
   const [status, setStatus] = useState(null)
@@ -135,9 +143,28 @@ function Admin() {
                     </strong>
                     {token.mockMode && <span className="muted"> (mock mode, no Spotify credentials set)</span>}
                   </p>
+                  <p>
+                    Refresh token valid until:{' '}
+                    {token.refreshTokenExpiry ? (
+                      <>
+                        <strong className={new Date(token.refreshTokenExpiry).getTime() - now < 14 * 86400000 ? 'bad' : 'ok'}>
+                          {new Date(token.refreshTokenExpiry).toLocaleDateString()}
+                        </strong>{' '}
+                        <span className="muted">
+                          ({formatDaysLeft(token.refreshTokenExpiry, now)}, connected{' '}
+                          {new Date(token.authorizedAt).toLocaleDateString()})
+                        </span>
+                      </>
+                    ) : (
+                      <span className="muted">
+                        unknown. Spotify refresh tokens last {token.refreshTokenLifetimeDays} days after connecting, but this
+                        token was connected before the date was recorded. Reconnect once to start tracking it.
+                      </span>
+                    )}
+                  </p>
                   {token.expiry && (
                     <p>
-                      Expires: <strong>{new Date(token.expiry).toLocaleString()}</strong>{' '}
+                      Access token expires: <strong>{new Date(token.expiry).toLocaleString()}</strong>{' '}
                       <span className="muted">({formatRemaining(token.expiry, now)})</span>
                     </p>
                   )}
@@ -158,7 +185,10 @@ function Admin() {
                     )}
                   </div>
                   {!token.canReconnect && (
-                    <p className="muted">Reconnecting is locked while the current token works.</p>
+                    <p className="muted">
+                      Reconnecting is locked while the current token works. It unlocks 14 days before the refresh token
+                      expires.
+                    </p>
                   )}
                 </>
               )}

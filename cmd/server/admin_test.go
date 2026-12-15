@@ -109,7 +109,7 @@ func TestSpotifyLoginRequiresAdmin(t *testing.T) {
 func TestSpotifyReconnectLockedWhileTokenValid(t *testing.T) {
 	setupAdminTest(t)
 	spotifyClientID = "spotify"
-	t.Cleanup(func() { spotifyClientID = ""; setToken("", "", time.Time{}) })
+	t.Cleanup(func() { spotifyClientID = ""; setToken("", "", time.Time{}); setAuthorizedAt(time.Time{}) })
 	mux := http.NewServeMux()
 	registerAdminRoutes(mux)
 	get := func() string {
@@ -121,6 +121,7 @@ func TestSpotifyReconnectLockedWhileTokenValid(t *testing.T) {
 	}
 
 	setToken("valid", "rt", time.Now().Add(30*time.Minute))
+	setAuthorizedAt(time.Now())
 	if loc := get(); loc != "/admin?error=token_valid" {
 		t.Fatalf("reconnect allowed with valid token: %q", loc)
 	}
@@ -239,5 +240,65 @@ func TestListRecentImages(t *testing.T) {
 
 	if imgs, err := listRecentImages(filepath.Join(dir, "missing"), 10); err != nil || len(imgs) != 0 {
 		t.Fatalf("missing dir: %v %v", imgs, err)
+	}
+}
+
+func TestRefreshTokenLifetime(t *testing.T) {
+	setupAdminTest(t)
+	t.Cleanup(func() { setToken("", "", time.Time{}); setAuthorizedAt(time.Time{}); resetRefreshTokenWarnings() })
+	setToken("valid", "rt", time.Now().Add(30*time.Minute))
+
+	// Unknown authorization time: expiry unknown, reconnect allowed to start tracking.
+	setAuthorizedAt(time.Time{})
+	if _, ok := refreshTokenExpiry(); ok {
+		t.Fatal("expiry should be unknown")
+	}
+	if !canReconnect() {
+		t.Fatal("reconnect should be allowed while refresh token expiry is unknown")
+	}
+
+	// Fresh authorization: expiry 180 days out, reconnect locked.
+	now := time.Now()
+	setAuthorizedAt(now)
+	exp, ok := refreshTokenExpiry()
+	if !ok || !exp.Equal(now.Add(180*24*time.Hour)) {
+		t.Fatalf("unexpected expiry %v %v", exp, ok)
+	}
+	if canReconnect() {
+		t.Fatal("reconnect should be locked with a fresh refresh token")
+	}
+	p := tokenStatusPayload()
+	if p["refreshTokenExpiry"] == nil || p["canReconnect"] != false {
+		t.Fatalf("payload missing refresh token info: %v", p)
+	}
+
+	// Within 14 days of expiry: reconnect allowed, one warning per threshold.
+	setAuthorizedAt(now.Add(-170 * 24 * time.Hour))
+	if !canReconnect() {
+		t.Fatal("reconnect should be allowed 10 days before refresh token expiry")
+	}
+	checkRefreshTokenExpiryWarning()
+	if !refreshWarnSent[14*24*time.Hour] || refreshWarnSent[3*24*time.Hour] {
+		t.Fatalf("unexpected warnings: %v", refreshWarnSent)
+	}
+	setAuthorizedAt(now.Add(-178 * 24 * time.Hour))
+	checkRefreshTokenExpiryWarning()
+	if !refreshWarnSent[3*24*time.Hour] {
+		t.Fatal("3-day warning not sent")
+	}
+}
+
+func TestTokenFileKeepsAuthorizedAt(t *testing.T) {
+	setupAdminTest(t)
+	at := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
+	b, _ := json.Marshal(TokenData{AccessToken: "a", RefreshToken: "r", Expiry: at, AuthorizedAt: &at})
+	var td TokenData
+	if err := json.Unmarshal(b, &td); err != nil || td.AuthorizedAt == nil || !td.AuthorizedAt.Equal(at) {
+		t.Fatalf("authorized_at not round-tripped: %s", b)
+	}
+	// Old files without the field still parse.
+	var old TokenData
+	if err := json.Unmarshal([]byte(`{"access_token":"a","refresh_token":"r","expiry":"2026-12-01T12:00:00Z"}`), &old); err != nil || old.AuthorizedAt != nil {
+		t.Fatalf("old token file: %v %v", err, old.AuthorizedAt)
 	}
 }

@@ -142,9 +142,13 @@ var (
 	globalAccessToken   string
 	globalRefreshToken  string
 	globalTokenExpiry   time.Time
-	discordWebhookURL   string
+	// globalAuthorizedAt is when the admin last authorized Spotify. Spotify
+	// refresh tokens expire a fixed time after authorization (see
+	// refresh_lifetime.go). Zero means unknown (token from before tracking).
+	globalAuthorizedAt time.Time
+	discordWebhookURL  string
 
-	// tokenMu guards globalAccessToken, globalRefreshToken and globalTokenExpiry.
+	// tokenMu guards the global* token fields above.
 	tokenMu sync.RWMutex
 	// refreshMu serializes refresh requests so concurrent callers don't race.
 	refreshMu sync.Mutex
@@ -179,6 +183,8 @@ type TokenData struct {
 	AccessToken  string    `json:"access_token"`
 	RefreshToken string    `json:"refresh_token"`
 	Expiry       time.Time `json:"expiry"`
+	// AuthorizedAt is when Spotify was (re)connected; omitted if unknown.
+	AuthorizedAt *time.Time `json:"authorized_at,omitempty"`
 }
 
 const tokenFilePath = "./data/spotify_token.json"
@@ -201,6 +207,9 @@ func loadTokenFromFile() error {
 	// Only load if token is still valid or can be refreshed
 	if tokenData.RefreshToken != "" {
 		setToken(tokenData.AccessToken, tokenData.RefreshToken, tokenData.Expiry)
+		if tokenData.AuthorizedAt != nil {
+			setAuthorizedAt(*tokenData.AuthorizedAt)
+		}
 		log.Printf("Token loaded from file. Expiry: %s", tokenData.Expiry.Format(time.RFC3339))
 		return nil
 	}
@@ -219,6 +228,9 @@ func saveTokenToFile() error {
 		AccessToken:  access,
 		RefreshToken: refresh,
 		Expiry:       expiry,
+	}
+	if at := authorizedAt(); !at.IsZero() {
+		tokenData.AuthorizedAt = &at
 	}
 
 	data, err := json.MarshalIndent(tokenData, "", "  ")
@@ -251,6 +263,8 @@ func startTokenRefreshRoutine() {
 				continue
 			}
 
+			checkRefreshTokenExpiryWarning()
+
 			// Refresh if token expires in less than 5 minutes
 			if time.Now().Add(5 * time.Minute).After(expiry) {
 				log.Println("Token is about to expire, refreshing...")
@@ -270,10 +284,10 @@ func startTokenRefreshRoutine() {
 
 // adminLoginHandler initiates Spotify OAuth for server-side token management
 // Only reachable for signed-in admins (see registerAdminRoutes). Refuses while
-// the current token still works, so a working connection isn't replaced by
-// accident; the background routine keeps a valid token alive on its own.
+// the current token still works and the refresh token isn't close to expiring
+// (see canReconnect), so a working connection isn't replaced by accident.
 func adminLoginHandler(w http.ResponseWriter, r *http.Request) {
-	if tokenStillValid() {
+	if !canReconnect() {
 		http.Redirect(w, r, "/admin?error=token_valid", http.StatusFound)
 		return
 	}
@@ -605,6 +619,8 @@ func adminCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	expiry := time.Now().Add(time.Duration(expiresIn) * time.Second)
 	setToken(accessToken, refreshToken, expiry)
+	setAuthorizedAt(time.Now())
+	resetRefreshTokenWarnings()
 	log.Printf("Server token acquired successfully, expires at %s", expiry.Format(time.RFC3339))
 	go notifyDiscordTokenSuccess(expiry)
 
