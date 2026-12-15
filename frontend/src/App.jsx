@@ -9,6 +9,7 @@ import Sidebar from './components/Sidebar'
 import Footer from './components/Footer'
 import Hero from './components/Hero'
 import Privacy from './components/Privacy'
+import Admin from './components/Admin'
 
 // Efficient merge-sort based voting - only necessary comparisons
 function generateVotingPairs(tracks) {
@@ -253,6 +254,16 @@ function App() {
     setTracks([])
     setVotingActive(false)
     setResultsActive(false)
+  }
+
+  // Admin area (Discord login, Spotify token management)
+  if (window.location.pathname === '/admin') {
+    return (
+      <>
+        <Admin />
+        <Footer />
+      </>
+    )
   }
 
   // Show privacy page

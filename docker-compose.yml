@@ -13,6 +13,16 @@ services:
       - SPOTIFY_CLIENT_SECRET=${SPOTIFY_CLIENT_SECRET}
       - SPOTIFY_REDIRECT_URL=${SPOTIFY_REDIRECT_URL:-http://localhost:8080/api/callback}
       
+      # Admin login via Discord (required for /admin and Spotify connect)
+      - DISCORD_CLIENT_ID=${DISCORD_CLIENT_ID:-}
+      - DISCORD_CLIENT_SECRET=${DISCORD_CLIENT_SECRET:-}
+      - ADMIN_DISCORD_IDS=${ADMIN_DISCORD_IDS:-}
+      - SESSION_SECRET=${SESSION_SECRET:-}
+      - PUBLIC_URL=${PUBLIC_URL:-}
+
+      # Optional: Discord webhook for token/rate-limit/image notifications
+      - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
+
       # Optional: Custom share URL for results
       - SHARE_URL=${SHARE_URL:-}
       

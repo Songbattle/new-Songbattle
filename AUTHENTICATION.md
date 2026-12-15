@@ -38,19 +38,55 @@ SPOTIFY_REDIRECT_URL=http://localhost:8080/admin-callback
 DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/YOUR_WEBHOOK_URL
 ```
 
-### 2. Adjust Redirect URL
+### 2. Admin Login via Discord
+
+Connecting or replacing the Spotify token is restricted to admins who sign in
+with Discord. Without this configuration `/login` and `/admin` stay locked.
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and create a new application.
+2. Under **OAuth2**, copy the **Client ID** and reset/copy the **Client Secret**.
+3. Under **OAuth2 → Redirects**, add `https://yourdomain.com/auth/discord/callback`
+   (and `http://localhost:8080/auth/discord/callback` for local development).
+4. Find your Discord user ID: enable *Developer Mode* in Discord (Settings → Advanced),
+   then right-click your name → *Copy User ID*.
+5. Set the environment variables:
+
+```bash
+DISCORD_CLIENT_ID=123456789012345678
+DISCORD_CLIENT_SECRET=...
+ADMIN_DISCORD_IDS=111111111111111111,222222222222222222
+SESSION_SECRET=$(openssl rand -hex 32)
+PUBLIC_URL=https://yourdomain.com
+```
+
+The bot/webhook part of Discord is not needed; the app only requests the `identify` scope.
+
+### 3. Adjust Redirect URL
 
 Make sure the redirect URL is configured in your Spotify Developer Dashboard:
 - Add `http://localhost:8080/admin-callback` (for local development)
 - For production: `https://yourdomain.com/admin-callback`
 
-### 3. Initial Login
+### 4. Initial Login
 
 1. Start the server
-2. Navigate to `http://localhost:8080/login`
-3. Sign in with your Spotify account
-4. You will be redirected back to the main page
+2. Navigate to `http://localhost:8080/admin` and sign in with Discord
+3. Click **Reconnect Spotify account** and sign in with your Spotify account
+4. You will be redirected back to the admin page
 5. The token is now available for all users
+
+### Admin Page (`/admin`)
+
+After signing in with an allowlisted Discord account, the admin page shows:
+
+- whether the Spotify token is valid and when it expires (with countdown)
+- **Refresh token now**: refreshes the access token with the stored refresh token
+- **Reconnect Spotify account**: runs the Spotify OAuth flow again and replaces the token
+  (locked while the current token still works; `/login` then redirects back with `error=token_valid`)
+- the 10 most recently generated result images
+
+Admin endpoints: `GET /auth/discord/login`, `GET /auth/discord/callback`, `POST /auth/logout`,
+`GET /api/admin/me`, `GET /api/admin/status`, `POST /api/admin/refresh-token`.
 
 ## How It Works
 
@@ -75,7 +111,7 @@ When the server starts:
 When the token cannot be renewed, a message is sent to the Discord webhook:
 
 ```
-⚠️ Spotify token has expired and could not be refreshed. Please re-authenticate at /login
+⚠️ Spotify token has expired and could not be refreshed. Please re-authenticate at /admin
 ```
 
 Additionally, Discord notifications are sent for:
@@ -93,7 +129,8 @@ Additionally, Discord notifications are sent for:
 ## Security Notes
 
 ⚠️ **Important**: 
-- The `/login` endpoint should be protected in production (e.g., via HTTP Basic Auth or IP whitelist)
+- `/login` and `/admin-callback` require a Discord admin session; both OAuth flows use a `state` parameter
+- Admin sessions are HMAC-signed, HttpOnly, SameSite=Lax cookies valid for 12 hours
 - The token is stored in `./data/spotify_token.json` with restricted file permissions (0600)
 - The token file is persisted in a Docker volume and survives container restarts
 - The refresh token allows automatic token renewal without requiring re-authentication
@@ -119,8 +156,8 @@ Response:
 
 ### Token Has Expired
 
-1. Navigate to `/login`
-2. Sign in again
+1. Navigate to `/admin` and sign in with Discord
+2. Click **Reconnect Spotify account**
 3. The token will be updated
 
 ### Discord Notifications Not Working
@@ -132,5 +169,5 @@ Response:
 ### Search Is Disabled
 
 - Check the token status via `/api/token-status`
-- Re-authenticate via `/login` if necessary
+- Re-authenticate via `/admin` if necessary
 - Verify the Spotify credentials in the `.env` file

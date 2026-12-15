@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/image/font"
@@ -46,13 +47,14 @@ func main() {
 	spotifyClientID = os.Getenv("SPOTIFY_CLIENT_ID")
 	spotifyClientSecret = os.Getenv("SPOTIFY_CLIENT_SECRET")
 	discordWebhookURL = os.Getenv("DISCORD_WEBHOOK_URL")
+	initAdminConfig()
 	// Load persisted token if available
 	if err := loadTokenFromFile(); err != nil {
 		log.Printf("Warning: could not load token from file: %v", err)
-	} else if globalAccessToken != "" {
+	} else if access, _, expiry := tokenSnapshot(); access != "" {
 		log.Println("Token loaded successfully from persistent storage")
 		// If token is already expired or about to expire, try to refresh it immediately
-		if time.Now().Add(5 * time.Minute).After(globalTokenExpiry) {
+		if time.Now().Add(5 * time.Minute).After(expiry) {
 			log.Println("Loaded token is expired or about to expire, refreshing...")
 			if err := refreshGlobalToken(); err != nil {
 				log.Printf("Failed to refresh token on startup: %v", err)
@@ -85,8 +87,8 @@ func main() {
 	go startUploadsCleanup(resultsDir, time.Duration(ttlDays)*24*time.Hour, time.Duration(intervalHours)*time.Hour)
 
 	addr := ":8080"
-	http.HandleFunc("/login", cors(adminLoginHandler))
-	http.HandleFunc("/admin-callback", cors(adminCallbackHandler))
+	// Admin area (Discord login) and admin-only Spotify connect (/login, /admin-callback)
+	registerAdminRoutes(http.DefaultServeMux)
 	http.HandleFunc("/api/config", cors(configHandler))
 	http.HandleFunc("/api/generate-image", cors(generateImageHandler))
 	http.HandleFunc("/api/version", cors(versionHandler))
@@ -141,7 +143,36 @@ var (
 	globalRefreshToken  string
 	globalTokenExpiry   time.Time
 	discordWebhookURL   string
+
+	// tokenMu guards globalAccessToken, globalRefreshToken and globalTokenExpiry.
+	tokenMu sync.RWMutex
+	// refreshMu serializes refresh requests so concurrent callers don't race.
+	refreshMu sync.Mutex
 )
+
+// tokenStillValid reports whether the current access token has not expired yet.
+func tokenStillValid() bool {
+	access, _, expiry := tokenSnapshot()
+	return access != "" && time.Now().Before(expiry)
+}
+
+// tokenSnapshot returns a consistent copy of the current token state.
+func tokenSnapshot() (access, refresh string, expiry time.Time) {
+	tokenMu.RLock()
+	defer tokenMu.RUnlock()
+	return globalAccessToken, globalRefreshToken, globalTokenExpiry
+}
+
+// setToken updates the token state. An empty refresh token keeps the old one.
+func setToken(access, refresh string, expiry time.Time) {
+	tokenMu.Lock()
+	defer tokenMu.Unlock()
+	globalAccessToken = access
+	if refresh != "" {
+		globalRefreshToken = refresh
+	}
+	globalTokenExpiry = expiry
+}
 
 // TokenData represents the structure for persisting tokens
 type TokenData struct {
@@ -169,10 +200,8 @@ func loadTokenFromFile() error {
 
 	// Only load if token is still valid or can be refreshed
 	if tokenData.RefreshToken != "" {
-		globalAccessToken = tokenData.AccessToken
-		globalRefreshToken = tokenData.RefreshToken
-		globalTokenExpiry = tokenData.Expiry
-		log.Printf("Token loaded from file. Expiry: %s", globalTokenExpiry.Format(time.RFC3339))
+		setToken(tokenData.AccessToken, tokenData.RefreshToken, tokenData.Expiry)
+		log.Printf("Token loaded from file. Expiry: %s", tokenData.Expiry.Format(time.RFC3339))
 		return nil
 	}
 
@@ -181,14 +210,15 @@ func loadTokenFromFile() error {
 
 // saveTokenToFile saves the current token to disk
 func saveTokenToFile() error {
-	if globalAccessToken == "" || globalRefreshToken == "" {
+	access, refresh, expiry := tokenSnapshot()
+	if access == "" || refresh == "" {
 		return nil // Nothing to save
 	}
 
 	tokenData := TokenData{
-		AccessToken:  globalAccessToken,
-		RefreshToken: globalRefreshToken,
-		Expiry:       globalTokenExpiry,
+		AccessToken:  access,
+		RefreshToken: refresh,
+		Expiry:       expiry,
 	}
 
 	data, err := json.MarshalIndent(tokenData, "", "  ")
@@ -216,12 +246,13 @@ func startTokenRefreshRoutine() {
 			// Check every minute
 			time.Sleep(1 * time.Minute)
 
-			if globalAccessToken == "" || globalRefreshToken == "" {
+			access, refresh, expiry := tokenSnapshot()
+			if access == "" || refresh == "" {
 				continue
 			}
 
 			// Refresh if token expires in less than 5 minutes
-			if time.Now().Add(5 * time.Minute).After(globalTokenExpiry) {
+			if time.Now().Add(5 * time.Minute).After(expiry) {
 				log.Println("Token is about to expire, refreshing...")
 				if err := refreshGlobalToken(); err != nil {
 					log.Printf("Failed to refresh token in background: %v", err)
@@ -238,50 +269,58 @@ func startTokenRefreshRoutine() {
 }
 
 // adminLoginHandler initiates Spotify OAuth for server-side token management
+// Only reachable for signed-in admins (see registerAdminRoutes). Refuses while
+// the current token still works, so a working connection isn't replaced by
+// accident; the background routine keeps a valid token alive on its own.
 func adminLoginHandler(w http.ResponseWriter, r *http.Request) {
-	// Check if valid token already exists
-	if globalAccessToken != "" && time.Now().Before(globalTokenExpiry) {
-		message := fmt.Sprintf("Valid token already exists. Login not needed. (Expires: %s)", globalTokenExpiry.Format("2006-01-02 15:04:05"))
-		http.Redirect(w, r, "/?login-info="+urlEncode(message), http.StatusFound)
+	if tokenStillValid() {
+		http.Redirect(w, r, "/admin?error=token_valid", http.StatusFound)
 		return
 	}
-	
+
 	if spotifyClientID == "" {
 		writeJSON(w, http.StatusOK, map[string]interface{}{"mock": true, "message": "No Spotify creds set; using mock mode"})
 		return
 	}
-	
-	// Build redirect URL from request
-	scheme := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	host := r.Host
-	redirectURL := fmt.Sprintf("%s://%s/admin-callback", scheme, host)
-	
+
+	state := randomToken()
+	setCookie(w, r, spotifyStateCookie, state, "/admin-callback", oauthStateLifetime)
+
+	redirectURL := baseURL(r) + "/admin-callback"
 	scopes := "user-read-private user-read-email playlist-read-private playlist-read-collaborative user-library-read"
-	url := fmt.Sprintf("https://accounts.spotify.com/authorize?response_type=code&client_id=%s&scope=%s&redirect_uri=%s", spotifyClientID, urlEncode(scopes), urlEncode(redirectURL))
-	http.Redirect(w, r, url, http.StatusFound)
+	q := url.Values{
+		"response_type": {"code"},
+		"client_id":     {spotifyClientID},
+		"scope":         {scopes},
+		"redirect_uri":  {redirectURL},
+		"state":         {state},
+		"show_dialog":   {"true"},
+	}
+	http.Redirect(w, r, "https://accounts.spotify.com/authorize?"+q.Encode(), http.StatusFound)
 }
 
 // tokenStatusHandler returns whether the server has a valid token
 func tokenStatusHandler(w http.ResponseWriter, r *http.Request) {
-	hasToken := globalAccessToken != "" && time.Now().Before(globalTokenExpiry)
+	access, _, expiry := tokenSnapshot()
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"hasToken": hasToken,
-		"expiry":   globalTokenExpiry.Format(time.RFC3339),
+		"hasToken": access != "" && time.Now().Before(expiry),
+		"expiry":   expiry.Format(time.RFC3339),
 	})
 }
 
 // refreshGlobalToken refreshes the global Spotify access token
 func refreshGlobalToken() error {
-	if globalRefreshToken == "" {
+	refreshMu.Lock()
+	defer refreshMu.Unlock()
+
+	_, refreshToken, _ := tokenSnapshot()
+	if refreshToken == "" {
 		return fmt.Errorf("no refresh token available")
 	}
-	
+
 	form := urlEncodeForm(map[string]string{
 		"grant_type":    "refresh_token",
-		"refresh_token": globalRefreshToken,
+		"refresh_token": refreshToken,
 	})
 	
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, "https://accounts.spotify.com/api/token", strings.NewReader(form))
@@ -308,17 +347,15 @@ func refreshGlobalToken() error {
 	
 	accessToken, _ := data["access_token"].(string)
 	expiresIn, _ := data["expires_in"].(float64)
-	
-	if accessToken != "" {
-		globalAccessToken = accessToken
-		globalTokenExpiry = time.Now().Add(time.Duration(expiresIn) * time.Second)
-		log.Printf("Token refreshed successfully, expires at %s", globalTokenExpiry.Format(time.RFC3339))
-	}
+	// Spotify may rotate the refresh token; setToken keeps the old one if empty.
+	newRefreshToken, _ := data["refresh_token"].(string)
 
-	// Update refresh token if provided
-	if newRefreshToken, ok := data["refresh_token"].(string); ok && newRefreshToken != "" {
-		globalRefreshToken = newRefreshToken
+	if accessToken == "" {
+		return fmt.Errorf("token refresh failed: no access token in response")
 	}
+	expiry := time.Now().Add(time.Duration(expiresIn) * time.Second)
+	setToken(accessToken, newRefreshToken, expiry)
+	log.Printf("Token refreshed successfully, expires at %s", expiry.Format(time.RFC3339))
 
 	// Save refreshed token to file
 	if err := saveTokenToFile(); err != nil {
@@ -330,18 +367,20 @@ func refreshGlobalToken() error {
 
 // getValidToken returns a valid access token, refreshing if necessary
 func getValidToken() (string, error) {
-	if globalAccessToken == "" {
+	access, _, expiry := tokenSnapshot()
+	if access == "" {
 		return "", fmt.Errorf("no token available")
 	}
-	
+
 	// Refresh if token expires in less than 5 minutes
-	if time.Now().Add(5 * time.Minute).After(globalTokenExpiry) {
+	if time.Now().Add(5 * time.Minute).After(expiry) {
 		if err := refreshGlobalToken(); err != nil {
 			return "", err
 		}
+		access, _, _ = tokenSnapshot()
 	}
-	
-	return globalAccessToken, nil
+
+	return access, nil
 }
 
 // notifyDiscordTokenExpired sends a notification to Discord when token expires
@@ -351,7 +390,7 @@ func notifyDiscordTokenExpired() {
 	}
 	
 	message := map[string]interface{}{
-		"content": "⚠️ Spotify token has expired and could not be refreshed. Please re-authenticate at /login",
+		"content": "⚠️ Spotify token has expired and could not be refreshed. Please re-authenticate at /admin",
 	}
 	
 	jsonData, _ := json.Marshal(message)
@@ -505,25 +544,25 @@ func notifyDiscordImageGenerated(title string, itemCount int, imageURL string, r
 // adminCallbackHandler handles OAuth callback and stores token server-side
 func adminCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	if spotifyClientID == "" || spotifyClientSecret == "" {
-		globalAccessToken = "mock-token"
-		globalTokenExpiry = time.Now().Add(24 * time.Hour)
-		http.Redirect(w, r, "/?admin=success", http.StatusFound)
+		setToken("mock-token", "", time.Now().Add(24*time.Hour))
+		http.Redirect(w, r, "/admin?spotify=success", http.StatusFound)
 		return
 	}
-	
+
+	stateOK := checkState(r, spotifyStateCookie)
+	clearCookie(w, r, spotifyStateCookie, "/admin-callback")
+	if !stateOK {
+		http.Redirect(w, r, "/admin?error=invalid_state", http.StatusFound)
+		return
+	}
+
 	code := r.URL.Query().Get("code")
 	if code == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing code"})
+		http.Redirect(w, r, "/admin?error=spotify_cancelled", http.StatusFound)
 		return
 	}
-	
-	// Build redirect URL from request
-	scheme := "http"
-	if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
-		scheme = "https"
-	}
-	host := r.Host
-	redirectURL := fmt.Sprintf("%s://%s/admin-callback", scheme, host)
+
+	redirectURL := baseURL(r) + "/admin-callback"
 	
 	// Exchange code for token
 	form := urlEncodeForm(map[string]string{
@@ -545,40 +584,45 @@ func adminCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode >= 400 {
-		w.WriteHeader(resp.StatusCode)
-		w.Write(body)
+		log.Printf("Spotify token exchange failed: HTTP %d: %s", resp.StatusCode, body)
+		http.Redirect(w, r, "/admin?error=spotify_failed", http.StatusFound)
 		return
 	}
-	
+
 	var data map[string]interface{}
 	if err := json.Unmarshal(body, &data); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "invalid token response"})
+		http.Redirect(w, r, "/admin?error=spotify_failed", http.StatusFound)
 		return
 	}
-	
+
 	accessToken, _ := data["access_token"].(string)
 	refreshToken, _ := data["refresh_token"].(string)
 	expiresIn, _ := data["expires_in"].(float64)
-	
-	if accessToken != "" {
-		globalAccessToken = accessToken
-		globalRefreshToken = refreshToken
-		globalTokenExpiry = time.Now().Add(time.Duration(expiresIn) * time.Second)
-		log.Printf("Server token acquired successfully, expires at %s", globalTokenExpiry.Format(time.RFC3339))
-		notifyDiscordTokenSuccess(globalTokenExpiry)
-		
-		// Save token to file for persistence
-		if err := saveTokenToFile(); err != nil {
-			log.Printf("Failed to save token to file: %v", err)
-		}
+
+	if accessToken == "" {
+		http.Redirect(w, r, "/admin?error=spotify_failed", http.StatusFound)
+		return
+	}
+	expiry := time.Now().Add(time.Duration(expiresIn) * time.Second)
+	setToken(accessToken, refreshToken, expiry)
+	log.Printf("Server token acquired successfully, expires at %s", expiry.Format(time.RFC3339))
+	go notifyDiscordTokenSuccess(expiry)
+
+	// Save token to file for persistence
+	if err := saveTokenToFile(); err != nil {
+		log.Printf("Failed to save token to file: %v", err)
 	}
 
-	http.Redirect(w, r, "/?admin=success", http.StatusFound)
+	http.Redirect(w, r, "/admin?spotify=success", http.StatusFound)
 }
 
 func searchHandler(w http.ResponseWriter, r *http.Request) {
 	// If client supplies a full `next` or `previous` URL (Spotify absolute URL), proxy it server-side
 	if nxt := r.URL.Query().Get("next"); nxt != "" {
+		if !isSpotifyAPIURL(nxt) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid next url"})
+			return
+		}
 		token, err := getValidToken()
 		if err == nil {
 			req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, nxt, nil)
@@ -597,6 +641,10 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if prev := r.URL.Query().Get("previous"); prev != "" {
+		if !isSpotifyAPIURL(prev) {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid previous url"})
+			return
+		}
 		token, err := getValidToken()
 		if err == nil {
 			req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, prev, nil)
@@ -1183,4 +1231,15 @@ func proxySpotify(w http.ResponseWriter, apiURL, label string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(resp.StatusCode)
 	w.Write(body)
+}
+
+// isSpotifyAPIURL reports whether raw is an https URL on api.spotify.com. The
+// search handler forwards the server's Spotify token to next/previous URLs, so
+// anything else would leak the token to an arbitrary host.
+func isSpotifyAPIURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	return u.Scheme == "https" && u.Host == "api.spotify.com" && u.User == nil && strings.HasPrefix(u.Path, "/v1/")
 }

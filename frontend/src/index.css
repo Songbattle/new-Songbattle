@@ -657,3 +657,150 @@ button.ghost:not(:disabled):hover {
     width: 100%;
   }
 }
+
+/* --- Admin page --- */
+.admin-page {
+  min-height: 100vh;
+  padding: 40px 20px;
+}
+
+.admin-container {
+  max-width: 900px;
+  margin: 0 auto;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 32px;
+}
+
+.admin-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.admin-header h1 {
+  margin: 0 0 16px;
+}
+
+.admin-section {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.admin-section h2 {
+  font-size: 18px;
+  margin: 0 0 12px;
+}
+
+.admin-section p {
+  line-height: 1.6;
+  margin: 6px 0;
+}
+
+.admin-section .muted,
+.admin-container .muted {
+  color: var(--muted);
+}
+
+.admin-section .ok {
+  color: var(--accent);
+}
+
+.admin-section .bad {
+  color: #f87171;
+}
+
+.admin-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.admin-user img {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.admin-user .admin-button {
+  margin-left: auto;
+}
+
+.admin-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.admin-button {
+  display: inline-block;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: none;
+  background: var(--accent);
+  color: #04110a;
+  font-weight: 600;
+  font-size: 14px;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.admin-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.admin-button.secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--white);
+}
+
+.admin-button.discord {
+  background: #5865f2;
+  color: #fff;
+  margin-top: 12px;
+}
+
+.admin-notice {
+  margin-top: 8px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.admin-notice.success {
+  background: rgba(29, 185, 84, 0.15);
+}
+
+.admin-notice.warning {
+  background: rgba(248, 113, 113, 0.15);
+}
+
+.admin-images {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+}
+
+.admin-image {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.admin-image img {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
