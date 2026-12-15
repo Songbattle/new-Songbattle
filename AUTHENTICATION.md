@@ -79,10 +79,17 @@ Make sure the redirect URL is configured in your Spotify Developer Dashboard:
 
 After signing in with an allowlisted Discord account, the admin page shows:
 
-- whether the Spotify token is valid and when it expires (with countdown)
+- whether the Spotify token is valid and when the access token expires (with countdown)
+- until when the **refresh token** is valid. Spotify refresh tokens expire 180 days after you
+  connect Spotify, and refreshing does not extend that
+  ([Spotify announcement](https://developer.spotify.com/blog/2026-06-18-refresh-token-expiration)).
+  Spotify doesn't return this date, so the server stores the connect time (`authorized_at` in
+  `data/spotify_token.json`). For a token connected before this was tracked the date shows as unknown
+  until you reconnect once. A Discord webhook warning is sent 14 and 3 days before expiry.
 - **Refresh token now**: refreshes the access token with the stored refresh token
 - **Reconnect Spotify account**: runs the Spotify OAuth flow again and replaces the token
-  (locked while the current token still works; `/login` then redirects back with `error=token_valid`)
+  (locked while the current token still works, unless the refresh token expires within 14 days or its
+  expiry is unknown; `/login` then redirects back with `error=token_valid`)
 - the 10 most recently generated result images
 
 Admin endpoints: `GET /auth/discord/login`, `GET /auth/discord/callback`, `POST /auth/logout`,
