@@ -9,6 +9,7 @@ const ERROR_MESSAGES = {
   forbidden: 'This Discord account is not an admin.',
   spotify_cancelled: 'Spotify connection was cancelled.',
   spotify_failed: 'Spotify connection failed. Check the server logs.',
+  token_valid: 'The current Spotify token still works, so reconnecting is locked.',
 }
 
 async function getJSON(path, options = {}) {
@@ -148,8 +149,17 @@ function Admin() {
                     <button className="admin-button" onClick={refreshToken} disabled={busy || !token.hasRefreshToken}>
                       {busy ? 'Refreshing…' : 'Refresh token now'}
                     </button>
-                    <a className="admin-button secondary" href="/login">Reconnect Spotify account</a>
+                    {token.canReconnect ? (
+                      <a className="admin-button secondary" href="/login">Reconnect Spotify account</a>
+                    ) : (
+                      <button className="admin-button secondary" disabled title="Locked while the current token works">
+                        Reconnect Spotify account
+                      </button>
+                    )}
                   </div>
+                  {!token.canReconnect && (
+                    <p className="muted">Reconnecting is locked while the current token works.</p>
+                  )}
                 </>
               )}
             </section>

@@ -480,6 +480,7 @@ func tokenStatusPayload() map[string]interface{} {
 	access, refresh, expiry := tokenSnapshot()
 	resp := map[string]interface{}{
 		"hasToken":        access != "" && time.Now().Before(expiry),
+		"canReconnect":    !tokenStillValid(),
 		"hasRefreshToken": refresh != "",
 		"mockMode":        spotifyClientID == "" || spotifyClientSecret == "",
 	}

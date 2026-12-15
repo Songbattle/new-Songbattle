@@ -150,6 +150,12 @@ var (
 	refreshMu sync.Mutex
 )
 
+// tokenStillValid reports whether the current access token has not expired yet.
+func tokenStillValid() bool {
+	access, _, expiry := tokenSnapshot()
+	return access != "" && time.Now().Before(expiry)
+}
+
 // tokenSnapshot returns a consistent copy of the current token state.
 func tokenSnapshot() (access, refresh string, expiry time.Time) {
 	tokenMu.RLock()
@@ -263,9 +269,15 @@ func startTokenRefreshRoutine() {
 }
 
 // adminLoginHandler initiates Spotify OAuth for server-side token management
-// Only reachable for signed-in admins (see registerAdminRoutes). Always starts a
-// fresh authorization so the admin can replace the token at any time.
+// Only reachable for signed-in admins (see registerAdminRoutes). Refuses while
+// the current token still works, so a working connection isn't replaced by
+// accident; the background routine keeps a valid token alive on its own.
 func adminLoginHandler(w http.ResponseWriter, r *http.Request) {
+	if tokenStillValid() {
+		http.Redirect(w, r, "/admin?error=token_valid", http.StatusFound)
+		return
+	}
+
 	if spotifyClientID == "" {
 		writeJSON(w, http.StatusOK, map[string]interface{}{"mock": true, "message": "No Spotify creds set; using mock mode"})
 		return

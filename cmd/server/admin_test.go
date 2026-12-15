@@ -106,6 +106,30 @@ func TestSpotifyLoginRequiresAdmin(t *testing.T) {
 	}
 }
 
+func TestSpotifyReconnectLockedWhileTokenValid(t *testing.T) {
+	setupAdminTest(t)
+	spotifyClientID = "spotify"
+	t.Cleanup(func() { spotifyClientID = ""; setToken("", "", time.Time{}) })
+	mux := http.NewServeMux()
+	registerAdminRoutes(mux)
+	get := func() string {
+		r := httptest.NewRequest(http.MethodGet, "/login", nil)
+		r.AddCookie(sessionCookie(t, "111", time.Now().Add(time.Hour)))
+		w := httptest.NewRecorder()
+		mux.ServeHTTP(w, r)
+		return w.Header().Get("Location")
+	}
+
+	setToken("valid", "rt", time.Now().Add(30*time.Minute))
+	if loc := get(); loc != "/admin?error=token_valid" {
+		t.Fatalf("reconnect allowed with valid token: %q", loc)
+	}
+	setToken("old", "rt", time.Now().Add(-time.Minute))
+	if loc := get(); !strings.HasPrefix(loc, "https://accounts.spotify.com/authorize?") {
+		t.Fatalf("reconnect blocked with expired token: %q", loc)
+	}
+}
+
 func TestAdminDisabledWhenNotConfigured(t *testing.T) {
 	setupAdminTest(t)
 	adminDiscordIDs = map[string]bool{}
