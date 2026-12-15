@@ -4,6 +4,16 @@ function Results({ tracks, albumName, shareUrl, album }) {
   const [imageUrl, setImageUrl] = useState(null)
   const [uploadedUrl, setUploadedUrl] = useState(null)
   const [rankedItems, setRankedItems] = useState([])
+  const [imageState, setImageState] = useState('loading') // loading | ready | failed
+  const [zoomed, setZoomed] = useState(false)
+
+  // Close the enlarged image with Escape
+  useEffect(() => {
+    if (!zoomed) return
+    const onKey = (e) => e.key === 'Escape' && setZoomed(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [zoomed])
 
   useEffect(() => {
     generateImage()
@@ -51,15 +61,28 @@ function Results({ tracks, albumName, shareUrl, album }) {
         if (data.url) {
           setUploadedUrl(data.url)
           setImageUrl(data.url)
+          return
         }
       }
+      setImageState('failed')
     } catch (e) {
       console.error('Failed to generate image:', e)
+      setImageState('failed')
     }
   }
 
   const handleOpenImage = () => {
     if (imageUrl) window.open(imageUrl, '_blank')
+  }
+
+  const handleDownloadImage = () => {
+    if (!imageUrl) return
+    const a = document.createElement('a')
+    a.href = imageUrl
+    a.download = `songbattle-${(albumName || 'ranking').replace(/[^\w-]+/g, '_')}.png`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
   }
 
   const handleCopyLink = async () => {
@@ -141,26 +164,56 @@ function Results({ tracks, albumName, shareUrl, album }) {
     { name: 'E-Mail', url: `mailto:?subject=${enc('Songbattle Results')}&body=${enc(`${textWithImage}\n${siteUrl}`)}`, mail: true },
   ]
 
-  const scores = JSON.parse(localStorage.getItem('scores') || '{}')
-  const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1])
+  const textResults = (
+    <ol className="results-list">
+      {rankedItems.map((it) => (
+        <li key={it.rank}>{it.name}</li>
+      ))}
+    </ol>
+  )
 
   return (
     <div style={{ marginTop: '14px' }}>
       <div className="card results">
-        <h3>Results</h3>
-        {ranked.map(([id, sc], i) => {
-          const t = tracks.find((tt) => tt.id === id)
-          return (
-            <div key={id}>
-              {i + 1}. {t ? t.name : id} — {sc} points
-            </div>
-          )
-        })}
+        <h3>Your ranking</h3>
+        {imageState !== 'failed' && (
+          <div className={`result-image-wrap ${imageState === 'ready' ? 'ready' : ''}`}>
+            {imageState === 'loading' && <div className="result-image-loading">Creating your ranking image…</div>}
+            {imageUrl && (
+              <button type="button" className="result-image-button" onClick={() => setZoomed(true)} title="Enlarge">
+                <img
+                  className="result-image"
+                  src={imageUrl}
+                  alt={`My favorite ranking for ${albumName}: ${rankedItems.map((it) => `${it.rank}. ${it.name}`).join(', ')}`}
+                  onLoad={() => setImageState('ready')}
+                  onError={() => setImageState('failed')}
+                />
+              </button>
+            )}
+          </div>
+        )}
+        {imageState === 'failed' && textResults}
+
+        {zoomed && imageUrl && (
+          <div className="result-lightbox" role="dialog" aria-modal="true" onClick={() => setZoomed(false)}>
+            <img src={imageUrl} alt="" />
+            <button type="button" className="result-lightbox-close" aria-label="Close" onClick={() => setZoomed(false)}>
+              ×
+            </button>
+          </div>
+        )}
 
         <div className="share-area">
-          <button className="ghost" onClick={handleOpenImage}>
-            Open image
-          </button>
+          {imageUrl && (
+            <>
+              <button className="ghost" onClick={handleDownloadImage}>
+                Download image
+              </button>
+              <button className="ghost" onClick={handleOpenImage}>
+                Open image
+              </button>
+            </>
+          )}
           <button className="ghost" onClick={handleCopyLink}>
             Copy link
           </button>

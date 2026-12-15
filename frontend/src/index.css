@@ -804,3 +804,103 @@ button.ghost:not(:disabled):hover {
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.04);
 }
+
+/* Result image shown in place of the text ranking */
+.result-image-wrap {
+  position: relative;
+  max-width: 540px;
+  margin: 4px auto 12px;
+  min-height: 320px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.result-image-wrap.ready {
+  min-height: 0;
+  background: transparent;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+}
+
+.result-image-button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.result-image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.result-image-wrap:not(.ready) .result-image {
+  position: absolute;
+  opacity: 0;
+}
+
+.result-image-loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  animation: result-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes result-pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+.results-list {
+  margin: 4px 0 12px;
+  padding-left: 24px;
+  line-height: 1.8;
+}
+
+.result-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(3, 8, 18, 0.9);
+  backdrop-filter: blur(6px);
+  cursor: zoom-out;
+  animation: result-fade 0.15s ease-out;
+}
+
+.result-lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+.result-lightbox-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 28px;
+  line-height: 1;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--white);
+}
+
+@keyframes result-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
