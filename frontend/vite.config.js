@@ -13,6 +13,11 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
+      // Admin login (Discord) and Spotify connect run on the Go server
+      '/auth': 'http://localhost:8080',
+      '/login': 'http://localhost:8080',
+      '/admin-callback': 'http://localhost:8080',
+      '/results': 'http://localhost:8080',
     },
   },
 })
