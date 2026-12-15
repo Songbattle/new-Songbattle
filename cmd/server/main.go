@@ -7,8 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"image"
-	"image/color"
-	"image/draw"
 	_ "image/gif"
 	_ "image/jpeg"
 	"image/png"
@@ -22,10 +20,6 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"golang.org/x/image/font"
-	"golang.org/x/image/font/inconsolata"
-	"golang.org/x/image/math/fixed"
 )
 
 // Version info set by build flags
@@ -926,11 +920,7 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Title      string `json:"title"`
 		AlbumID    string `json:"albumId"`
-		Items      []struct {
-			Rank  int    `json:"rank"`
-			Name  string `json:"name"`
-			Score int    `json:"score"`
-		} `json:"items"`
+		Items      []resultItem `json:"items"`
 		ShareURL   string `json:"shareUrl"`
 		CoverImage string `json:"coverImage"`
 	}
@@ -946,84 +936,12 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	
-	// Create image
-	const width = 800
-	lineHeight := 35
-	titleHeight := 90
-	coverSize := 120
-	padding := 25
-	coverPadding := 10  // Reduced padding between title and cover
-	footerHeight := 60
-	
-	itemsHeight := len(req.Items) * lineHeight
-	height := titleHeight + coverSize + itemsHeight + footerHeight + padding*6
-	
-	img := image.NewRGBA(image.Rect(0, 0, width, height))
-	
-	// Background color (dark, similar to app)
-	bgColor := color.RGBA{26, 29, 41, 255}
-	draw.Draw(img, img.Bounds(), &image.Uniform{bgColor}, image.Point{}, draw.Src)
-	
-	// Fetch and draw cover image if provided
+	// Fetch the album cover (optional) and render the image
+	var cover image.Image
 	if req.CoverImage != "" {
-		resp, err := http.Get(req.CoverImage)
-		if err == nil {
-			defer resp.Body.Close()
-			if resp.StatusCode == http.StatusOK {
-				coverImg, _, err := image.Decode(resp.Body)
-				if err == nil {
-					// Draw cover image centered and scaled
-					srcBounds := coverImg.Bounds()
-					for y := 0; y < coverSize; y++ {
-						for x := 0; x < coverSize; x++ {
-							srcX := srcBounds.Min.X + (x * srcBounds.Dx() / coverSize)
-							srcY := srcBounds.Min.Y + (y * srcBounds.Dy() / coverSize)
-							img.Set(width/2-coverSize/2+x, titleHeight+coverPadding+y, coverImg.At(srcX, srcY))
-						}
-					}
-				} else {
-					log.Printf("Failed to decode cover image: %v", err)
-				}
-			} else {
-				log.Printf("Failed to fetch cover: HTTP %d", resp.StatusCode)
-			}
-		} else {
-			log.Printf("Failed to fetch cover image: %v", err)
-		}
+		cover = fetchCoverImage(req.CoverImage)
 	}
-	
-	// Draw text
-	textColor := color.RGBA{255, 255, 255, 255}
-	subtitleColor := color.RGBA{180, 180, 180, 255}
-	y := titleHeight - 50
-	
-	// Subtitle first (centered)
-	subtitle := "My Favorite Ranking"
-	addLabel(img, width/2-len(subtitle)*4, y, subtitle, subtitleColor)
-	
-	// Title below (centered)
-	y += 30
-	addLabel(img, width/2-len(req.Title)*4, y, req.Title, textColor)
-	
-	// Items (centered, without points)
-	y = titleHeight + coverSize + coverPadding + padding
-	for _, item := range req.Items {
-		text := fmt.Sprintf("%d. %s", item.Rank, item.Name)
-		if len(text) > 90 {
-			text = text[:87] + "..."
-		}
-		// Center the text
-		textWidth := len(text) * 8 // inconsolata.Regular8x16 is ~8px wide per char
-		addLabel(img, width/2-textWidth/2, y, text, textColor)
-		y += lineHeight
-	}
-	
-	// Footer (share URL, centered)
-	if req.ShareURL != "" {
-		y += padding
-		urlWidth := len(req.ShareURL) * 7
-		addLabel(img, width/2-urlWidth/2, y, req.ShareURL, color.RGBA{150, 150, 150, 255})
-	}
+	img := renderResultImage(req.Title, req.Items, cover, req.ShareURL)
 	
 	// Save to file
 	// Generate filename: albumId_randomstring.png
@@ -1056,16 +974,25 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"url": url})
 }
 
-// addLabel draws text on an image at position (x,y)
-func addLabel(img *image.RGBA, x, y int, label string, col color.Color) {
-	point := fixed.Point26_6{X: fixed.I(x), Y: fixed.I(y)}
-	d := &font.Drawer{
-		Dst:  img,
-		Src:  image.NewUniform(col),
-		Face: inconsolata.Regular8x16,
-		Dot:  point,
+// fetchCoverImage downloads and decodes the album cover. Returns nil on error.
+func fetchCoverImage(coverURL string) image.Image {
+	client := &http.Client{Timeout: 10 * time.Second}
+	resp, err := client.Get(coverURL)
+	if err != nil {
+		log.Printf("Failed to fetch cover image: %v", err)
+		return nil
 	}
-	d.DrawString(label)
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		log.Printf("Failed to fetch cover: HTTP %d", resp.StatusCode)
+		return nil
+	}
+	img, _, err := image.Decode(io.LimitReader(resp.Body, 10<<20))
+	if err != nil {
+		log.Printf("Failed to decode cover image: %v", err)
+		return nil
+	}
+	return img
 }
 
 // generateRandomString generates a cryptographically secure random hex string
