@@ -18,9 +18,11 @@ func TestRenderResultImage(t *testing.T) {
 			items[i] = resultItem{Rank: i + 1, Name: fmt.Sprintf("Track %d with a rather long name that needs to be shortened somewhere", i+1)}
 		}
 		for _, c := range []image.Image{nil, cover} {
-			img := renderResultImage("A very long album title (Deluxe Edition) that wraps over multiple lines for sure", items, c, "https://example.com/")
-			if img.Bounds().Dx() != riWidth || img.Bounds().Dy() < 400 {
-				t.Fatalf("n=%d: unexpected size %v", n, img.Bounds())
+			for _, artist := range []string{"", "Some Artist, Another Artist feat. A Third One With A Long Name"} {
+				img := renderResultImage("A very long album title (Deluxe Edition) that wraps over multiple lines for sure", artist, items, c, "https://example.com/")
+				if img.Bounds().Dx() != riWidth || img.Bounds().Dy() < 400 {
+					t.Fatalf("n=%d: unexpected size %v", n, img.Bounds())
+				}
 			}
 		}
 	}
@@ -36,4 +38,3 @@ func TestRiEllipsize(t *testing.T) {
 		t.Fatalf("expected ellipsis, got %q", got)
 	}
 }
-

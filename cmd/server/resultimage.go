@@ -86,7 +86,8 @@ func riFace(weight string, size float64) font.Face {
 
 // renderResultImage draws the "My Favorite Ranking" share image.
 // cover may be nil when the album art could not be fetched.
-func renderResultImage(title string, items []resultItem, cover image.Image, shareURL string) *image.RGBA {
+// artist is optional and shown below the title.
+func renderResultImage(title, artist string, items []resultItem, cover image.Image, shareURL string) *image.RGBA {
 	riLoadFonts()
 
 	// Row layout gets more compact for long albums so the image stays shareable.
@@ -97,7 +98,13 @@ func renderResultImage(title string, items []resultItem, cover image.Image, shar
 	topRowH := rowH + 20
 
 	titleFace := riFace("bold", 54)
-	titleLines := riWrap(titleFace, title, riWidth-riPad*2-riCoverSize-48, 3)
+	textW := riWidth - riPad*2 - riCoverSize - 48
+	artist = strings.TrimSpace(artist)
+	maxTitleLines := 3
+	if artist != "" {
+		maxTitleLines = 2
+	}
+	titleLines := riWrap(titleFace, title, textW, maxTitleLines)
 
 	headerH := riPad + riCoverSize + 56
 	listH := 0
@@ -153,7 +160,12 @@ func renderResultImage(title string, items []resultItem, cover image.Image, shar
 	labelFace := riFace("bold", 22)
 	metaFace := riFace("regular", 26)
 	titleLineH := 64
-	blockH := 30 + 22 + len(titleLines)*titleLineH + 16 + 30
+	artistFace := riFace("medium", 32)
+	artistH := 0
+	if artist != "" {
+		artistH = 46
+	}
+	blockH := 30 + 22 + len(titleLines)*titleLineH + artistH + 16 + 30
 	ty := riPad + (riCoverSize-blockH)/2 + 22
 	riDrawSpaced(img, labelFace, "MY FAVORITE RANKING", textX, ty, riAccent, 3)
 	ty += 30
@@ -161,6 +173,11 @@ func renderResultImage(title string, items []resultItem, cover image.Image, shar
 		ty += titleLineH - 10
 		riDrawText(img, titleFace, line, textX, ty, riWhite)
 		ty += 10
+	}
+	if artist != "" {
+		ty += artistH - 4
+		riDrawText(img, artistFace, riEllipsize(artistFace, artist, textW), textX, ty, color.RGBA{200, 210, 222, 255})
+		ty += 4
 	}
 	ty += 16 + 26
 	meta := fmt.Sprintf("%d tracks ranked", len(items))
