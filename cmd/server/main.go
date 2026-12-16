@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"image"
 	_ "image/gif"
@@ -792,12 +793,7 @@ func albumTracksHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if spotifyClientID == "" || spotifyClientSecret == "" {
-		// Mock tracks
-		tracks := []map[string]interface{}{}
-		for i := 1; i <= 6; i++ {
-			tracks = append(tracks, map[string]interface{}{"id": fmt.Sprintf("%s-tr%d", id, i), "name": fmt.Sprintf("Track %d", i), "duration_ms": 180000 + i*1000})
-		}
-		writeJSON(w, http.StatusOK, map[string]interface{}{"items": tracks})
+		writeJSON(w, http.StatusOK, map[string]interface{}{"items": mockTracks(id, 6)})
 		return
 	}
 	
@@ -850,12 +846,7 @@ func playlistTracksHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if spotifyClientID == "" || spotifyClientSecret == "" {
-		// Mock tracks
-		tracks := []map[string]interface{}{}
-		for i := 1; i <= 8; i++ {
-			tracks = append(tracks, map[string]interface{}{"id": fmt.Sprintf("%s-tr%d", id, i), "name": fmt.Sprintf("Track %d", i), "duration_ms": 180000 + i*1000})
-		}
-		writeJSON(w, http.StatusOK, map[string]interface{}{"items": tracks})
+		writeJSON(w, http.StatusOK, map[string]interface{}{"items": mockTracks(id, 8)})
 		return
 	}
 	
@@ -917,20 +908,41 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	
+	// The client only sends which album/playlist and the order of its track
+	// IDs. Everything shown on the image (title, artist, cover, track names,
+	// share URL) is looked up server-side, so nobody can generate an image
+	// with made-up content.
 	var req struct {
-		Title      string `json:"title"`
-		Artist     string `json:"artist"`
-		AlbumID    string `json:"albumId"`
-		Items      []resultItem `json:"items"`
-		ShareURL   string `json:"shareUrl"`
-		CoverImage string `json:"coverImage"`
+		Type     string   `json:"type"`
+		ID       string   `json:"id"`
+		TrackIDs []string `json:"trackIds"`
 	}
-	
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+
+	if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request"})
 		return
 	}
-	
+	if req.Type == "" {
+		req.Type = "album"
+	}
+
+	src, err := loadRankingSource(req.Type, req.ID)
+	if err != nil {
+		status := http.StatusBadGateway
+		if errors.Is(err, errSourceNotFound) {
+			status = http.StatusNotFound
+		} else if strings.HasPrefix(err.Error(), "invalid") {
+			status = http.StatusBadRequest
+		}
+		writeJSON(w, status, map[string]string{"error": err.Error()})
+		return
+	}
+	items, err := buildRankingItems(src, req.TrackIDs)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+
 	resultsDir := "./web/results"
 	if err := os.MkdirAll(resultsDir, 0755); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "cannot create results dir"})
@@ -939,14 +951,14 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 	
 	// Fetch the album cover (optional) and render the image
 	var cover image.Image
-	if req.CoverImage != "" {
-		cover = fetchCoverImage(req.CoverImage)
+	if src.CoverURL != "" && isSpotifyImageURL(src.CoverURL) {
+		cover = fetchCoverImage(src.CoverURL)
 	}
-	img := renderResultImage(req.Title, req.Artist, req.Items, cover, req.ShareURL)
+	img := renderResultImage(src.Title, src.Artist, items, cover, os.Getenv("SHARE_URL"))
 	
 	// Save to file
 	// Generate filename: albumId_randomstring.png
-	albumIDSafe := sanitizeFilename(req.AlbumID)
+	albumIDSafe := sanitizeFilename(req.ID)
 	if albumIDSafe == "" {
 		albumIDSafe = "unknown"
 	}
@@ -970,7 +982,7 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 	url := "/results/" + fn
 	
 	// Send Discord notification
-	go notifyDiscordImageGenerated(req.Title, len(req.Items), url, r)
+	go notifyDiscordImageGenerated(src.Title, len(items), url, r)
 	
 	writeJSON(w, http.StatusOK, map[string]string{"url": url})
 }

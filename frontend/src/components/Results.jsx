@@ -2,12 +2,9 @@ import { useState, useEffect } from 'react'
 
 function Results({ tracks, albumName, shareUrl, album }) {
   const isPlaylist = album?.type === 'playlist'
-  // Artist (albums) or owner (playlists) shown under the title
+  // Album artist, used for the download/share file name
   const artistList = album?.artists?.length ? album.artists : tracks[0]?.album?.artists || []
   const albumArtist = artistList.map((a) => a.name).filter(Boolean).join(', ')
-  const artist = isPlaylist
-    ? (album?.owner?.display_name ? `Playlist by ${album.owner.display_name}` : '')
-    : albumArtist
 
   // File name for download/share, e.g. "Aurora Vale - Midnight Echoes (Songbattle).png"
   const imageFileName = (() => {
@@ -48,18 +45,10 @@ function Results({ tracks, albumName, shareUrl, album }) {
     
     setRankedItems(items)
 
-    // Get cover image URL
-    const coverImage = album?.images?.[0]?.url || ''
-    
-    // Get album ID - prefer album.id, fallback to extracting from first track
-    let albumId = album?.id
-    if (!albumId && tracks.length > 0) {
-      // Try to extract album ID from first track's album property
-      albumId = tracks[0]?.album?.id
-    }
-    if (!albumId) {
-      albumId = 'unknown'
-    }
+    // Only the album/playlist and the order of track IDs are sent. The server
+    // looks up title, artist, cover and track names itself.
+    const type = isPlaylist ? 'playlist' : 'album'
+    const id = album?.id || tracks[0]?.album?.id || ''
 
     try {
       const resp = await fetch('/api/generate-image', {
@@ -67,15 +56,12 @@ function Results({ tracks, albumName, shareUrl, album }) {
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
-          title: albumName,
-          artist: artist,
-          albumId: albumId,
-          items: items,
-          shareUrl: shareUrl || '',
-          coverImage: coverImage
+          type,
+          id,
+          trackIds: ranked.map(([trackId]) => trackId),
         })
       })
-      
+
       if (resp.ok) {
         const data = await resp.json()
         if (data.url) {
