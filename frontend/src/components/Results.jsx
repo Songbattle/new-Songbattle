@@ -19,6 +19,7 @@ function Results({ tracks, albumName, shareUrl, album }) {
   })()
   const [imageUrl, setImageUrl] = useState(null)
   const [uploadedUrl, setUploadedUrl] = useState(null)
+  const [pageUrl, setPageUrl] = useState(null)
   const [rankedItems, setRankedItems] = useState([])
   const [imageState, setImageState] = useState('loading') // loading | ready | failed
   const [zoomed, setZoomed] = useState(false)
@@ -67,6 +68,7 @@ function Results({ tracks, albumName, shareUrl, album }) {
         if (data.url) {
           setUploadedUrl(data.url)
           setImageUrl(data.url)
+          if (data.page) setPageUrl(data.page)
           return
         }
       }
@@ -91,11 +93,13 @@ function Results({ tracks, albumName, shareUrl, album }) {
     a.remove()
   }
 
+  const pageLink = pageUrl ? window.location.origin + pageUrl : ''
+
   const handleCopyLink = async () => {
-    let linkToCopy = imageUrl || shareUrl || window.location.href
+    let linkToCopy = pageLink || imageUrl || shareUrl || window.location.href
     // Convert relative URL to absolute for sharing
-    if (imageUrl && imageUrl.startsWith('/')) {
-      linkToCopy = window.location.origin + imageUrl
+    if (linkToCopy.startsWith('/')) {
+      linkToCopy = window.location.origin + linkToCopy
     }
     try {
       await navigator.clipboard.writeText(linkToCopy)
@@ -128,7 +132,7 @@ function Results({ tracks, albumName, shareUrl, album }) {
         const shareData = {
           title: 'Songbattle Results',
           text: shareText,
-          url: shareUrl || window.location.origin,
+          url: pageLink || shareUrl || window.location.origin,
         }
         
         // Add image if we managed to fetch it
@@ -153,21 +157,23 @@ function Results({ tracks, albumName, shareUrl, album }) {
     window.open(url, '_blank', 'noopener,noreferrer,width=640,height=560')
   }
 
-  const siteUrl = shareUrl || window.location.origin
   const shareText = `I ranked the songs in "${albumName}" by their awesomeness! 🎵`
   const enc = encodeURIComponent
-  // Social intents can't attach files, so the ranking image goes in as a link
+  // Social intents can't attach files. The share page (/s/...) carries Open Graph
+  // tags, so Bluesky, X, WhatsApp etc. show the ranking image as the link preview.
+  // It must be the only link in the text: Bluesky builds the card from the first link.
   const imageLink = imageUrl ? (imageUrl.startsWith('/') ? window.location.origin + imageUrl : imageUrl) : ''
-  const textWithImage = imageLink ? `${shareText}\n${imageLink}` : shareText
+  const link = pageLink || imageLink || shareUrl || window.location.origin
+  const textWithLink = `${shareText}\n${link}`
   const socialLinks = [
-    { name: 'WhatsApp', url: `https://wa.me/?text=${enc(`${textWithImage}\n${siteUrl}`)}` },
-    { name: 'Telegram', url: `https://t.me/share/url?url=${enc(siteUrl)}&text=${enc(textWithImage)}` },
-    { name: 'X / Twitter', url: `https://twitter.com/intent/tweet?text=${enc(textWithImage)}&url=${enc(siteUrl)}` },
-    { name: 'Reddit', url: `https://www.reddit.com/submit?url=${enc(imageLink || siteUrl)}&title=${enc(shareText)}` },
-    { name: 'LinkedIn', url: `https://www.linkedin.com/sharing/share-offsite/?url=${enc(siteUrl)}` },
-    { name: 'Bluesky', url: `https://bsky.app/intent/compose?text=${enc(`${textWithImage}\n${siteUrl}`)}` },
-    { name: 'Threads', url: `https://www.threads.net/intent/post?text=${enc(`${textWithImage}\n${siteUrl}`)}` },
-    { name: 'E-Mail', url: `mailto:?subject=${enc('Songbattle Results')}&body=${enc(`${textWithImage}\n${siteUrl}`)}`, mail: true },
+    { name: 'WhatsApp', url: `https://wa.me/?text=${enc(textWithLink)}` },
+    { name: 'Telegram', url: `https://t.me/share/url?url=${enc(link)}&text=${enc(shareText)}` },
+    { name: 'X / Twitter', url: `https://twitter.com/intent/tweet?text=${enc(shareText)}&url=${enc(link)}` },
+    { name: 'Reddit', url: `https://www.reddit.com/submit?url=${enc(link)}&title=${enc(shareText)}` },
+    { name: 'LinkedIn', url: `https://www.linkedin.com/sharing/share-offsite/?url=${enc(link)}` },
+    { name: 'Bluesky', url: `https://bsky.app/intent/compose?text=${enc(textWithLink)}` },
+    { name: 'Threads', url: `https://www.threads.net/intent/post?text=${enc(textWithLink)}` },
+    { name: 'E-Mail', url: `mailto:?subject=${enc('Songbattle Results')}&body=${enc(textWithLink)}`, mail: true },
   ]
 
   const textResults = (
