@@ -5,8 +5,7 @@ function AlbumView({ album, tracks, onBack, votingActive }) {
   const [copied, setCopied] = useState(false)
 
   const copyLink = async () => {
-    const type = album.type === 'playlist' ? 'playlist' : 'album'
-    const url = `${window.location.origin}/#${type}=${album.id}`
+    const url = `${window.location.origin}/#album=${album.id}`
     try {
       if (navigator.share && /Mobi|Android/i.test(navigator.userAgent)) {
         await navigator.share({ title: `Songbattle: ${album.name}`, url })

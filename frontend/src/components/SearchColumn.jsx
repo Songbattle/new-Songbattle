@@ -3,7 +3,7 @@ import api from '../utils/api'
 
 const PAGE_LIMIT = 10
 
-function SearchColumn({ type, onSelect, disabled, initialSearchQuery, initialLimit }) {
+function SearchColumn({ onSelect, disabled, initialSearchQuery, initialLimit }) {
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState([])
   const [results, setResults] = useState([])
@@ -15,9 +15,8 @@ function SearchColumn({ type, onSelect, disabled, initialSearchQuery, initialLim
   const [loading, setLoading] = useState(false)
   const debounceTimer = useRef(null)
 
-  const isAlbum = type === 'album'
-  const label = isAlbum ? 'Albums' : 'Playlists'
-  const placeholder = isAlbum ? 'Search album...' : 'Search playlist...'
+  const label = 'Albums'
+  const placeholder = 'Search album...'
 
   // Initial search if initialSearchQuery is provided
   useEffect(() => {
@@ -44,11 +43,10 @@ function SearchColumn({ type, onSelect, disabled, initialSearchQuery, initialLim
   }
 
   const fetchSuggestions = async (q) => {
-    const param = isAlbum ? 'album' : 'playlist'
     const res = await api(
-      `/api/search?${param}=${encodeURIComponent(q)}&offset=0&limit=5`
+      `/api/search?album=${encodeURIComponent(q)}&offset=0&limit=5`
     )
-    const coll = res.playlists || res.albums || {}
+    const coll = res.albums || {}
     let items = (coll.items || []).filter(Boolean)
     // Filter out items with less than 2 tracks
     items = items.filter(
@@ -67,7 +65,6 @@ function SearchColumn({ type, onSelect, disabled, initialSearchQuery, initialLim
   }
 
   const fetchSearch = async (q, pageOrUrl, isInitial = false) => {
-    const param = isAlbum ? 'album' : 'playlist'
     let url
     if (typeof pageOrUrl === 'string' && pageOrUrl) {
       if (pageOrUrl.startsWith('http')) {
@@ -79,13 +76,13 @@ function SearchColumn({ type, onSelect, disabled, initialSearchQuery, initialLim
       const pg = pageOrUrl || 0
       const off = pg * PAGE_LIMIT
       const limit = isInitial && initialLimit ? initialLimit : PAGE_LIMIT
-      url = `/api/search?${param}=${encodeURIComponent(q)}&offset=${off}&limit=${limit}`
+      url = `/api/search?album=${encodeURIComponent(q)}&offset=${off}&limit=${limit}`
     }
 
     setLoading(true)
     try {
       const res = await api(url)
-      const coll = res.playlists || res.albums || {}
+      const coll = res.albums || {}
       let items = (coll.items || []).filter(Boolean)
       // Filter out items with less than 2 tracks
       items = items.filter(
@@ -126,7 +123,7 @@ function SearchColumn({ type, onSelect, disabled, initialSearchQuery, initialLim
   const handleSuggestionClick = (item, openDirectly) => {
     if (openDirectly) {
       setSuggestions([])
-      onSelect({ ...item, type: isAlbum ? 'album' : 'playlist' })
+      onSelect({ ...item, type: 'album' })
     } else {
       setQuery(item.name)
       setSuggestions([])
@@ -179,9 +176,7 @@ function SearchColumn({ type, onSelect, disabled, initialSearchQuery, initialLim
             const img =
               item.images?.[0]?.url ||
               `https://picsum.photos/seed/${item.id}/56`
-            const subtitle = isAlbum
-              ? item.artists?.map((a) => a.name).join(', ') || ''
-              : item.owner?.display_name || ''
+            const subtitle = item.artists?.map((a) => a.name).join(', ') || ''
             return (
               <div
                 key={item.id}
@@ -219,9 +214,7 @@ function SearchColumn({ type, onSelect, disabled, initialSearchQuery, initialLim
               const img =
                 item.images?.[0]?.url ||
                 `https://picsum.photos/seed/${item.id}/64`
-              const subtitle = isAlbum
-                ? item.artists?.map((a) => a.name).join(', ') || ''
-                : item.owner?.display_name || ''
+              const subtitle = item.artists?.map((a) => a.name).join(', ') || ''
               return (
                 <div key={item.id} className="album">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
@@ -235,7 +228,7 @@ function SearchColumn({ type, onSelect, disabled, initialSearchQuery, initialLim
                     <button
                       className="ghost"
                       onClick={() =>
-                        onSelect({ ...item, type: isAlbum ? 'album' : 'playlist' })
+                        onSelect({ ...item, type: 'album' })
                       }
                     >
                       Select

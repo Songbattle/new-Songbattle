@@ -146,11 +146,7 @@ func sharePageHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	appURL := base + "/"
 	if shareIDPattern.MatchString(meta.AlbumID) && meta.AlbumID != "unknown" {
-		typ := "album"
-		if meta.Type == "playlist" {
-			typ = "playlist"
-		}
-		appURL = base + "/#" + typ + "=" + meta.AlbumID
+		appURL = base + "/#album=" + meta.AlbumID
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
