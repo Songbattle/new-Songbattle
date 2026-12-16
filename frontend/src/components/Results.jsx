@@ -1,6 +1,25 @@
 import { useState, useEffect } from 'react'
 
 function Results({ tracks, albumName, shareUrl, album }) {
+  const isPlaylist = album?.type === 'playlist'
+  // Artist (albums) or owner (playlists) shown under the title
+  const artistList = album?.artists?.length ? album.artists : tracks[0]?.album?.artists || []
+  const albumArtist = artistList.map((a) => a.name).filter(Boolean).join(', ')
+  const artist = isPlaylist
+    ? (album?.owner?.display_name ? `Playlist by ${album.owner.display_name}` : '')
+    : albumArtist
+
+  // File name for download/share, e.g. "Aurora Vale - Midnight Echoes (Songbattle).png"
+  const imageFileName = (() => {
+    const base = [isPlaylist ? '' : albumArtist, albumName || 'Ranking'].filter(Boolean).join(' - ')
+    const safe = base
+      .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 120)
+      .trim()
+    return `${safe || 'Ranking'} (Songbattle).png`
+  })()
   const [imageUrl, setImageUrl] = useState(null)
   const [uploadedUrl, setUploadedUrl] = useState(null)
   const [rankedItems, setRankedItems] = useState([])
@@ -28,13 +47,6 @@ function Results({ tracks, albumName, shareUrl, album }) {
     })
     
     setRankedItems(items)
-
-    // Artist (albums) or owner (playlists) shown under the title
-    const artistList = album?.artists?.length ? album.artists : tracks[0]?.album?.artists || []
-    const artist =
-      album?.type === 'playlist'
-        ? (album?.owner?.display_name ? `Playlist by ${album.owner.display_name}` : '')
-        : artistList.map((a) => a.name).filter(Boolean).join(', ')
 
     // Get cover image URL
     const coverImage = album?.images?.[0]?.url || ''
@@ -87,7 +99,7 @@ function Results({ tracks, albumName, shareUrl, album }) {
     if (!imageUrl) return
     const a = document.createElement('a')
     a.href = imageUrl
-    a.download = `songbattle-${(albumName || 'ranking').replace(/[^\w-]+/g, '_')}.png`
+    a.download = imageFileName
     document.body.appendChild(a)
     a.click()
     a.remove()
@@ -119,7 +131,7 @@ function Results({ tracks, albumName, shareUrl, album }) {
           const imgResponse = await fetch(window.location.origin + uploadedUrl)
           if (imgResponse.ok) {
             const blob = await imgResponse.blob()
-            shareFile = new File([blob], 'songbattle.png', { type: 'image/png' })
+            shareFile = new File([blob], imageFileName, { type: 'image/png' })
           }
         }
       } catch (e) {
