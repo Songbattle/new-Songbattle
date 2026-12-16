@@ -94,6 +94,9 @@ func main() {
 	// serve result images
 	http.Handle("/results/", http.StripPrefix("/results/", http.FileServer(http.Dir("./web/results"))))
 
+	// share pages with link preview tags for result images
+	http.HandleFunc("/s/", sharePageHandler)
+
 	// static files - serve built React app from web/dist with SPA fallback
 	http.HandleFunc("/", spaHandler)
 
@@ -923,6 +926,7 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 		Items      []resultItem `json:"items"`
 		ShareURL   string `json:"shareUrl"`
 		CoverImage string `json:"coverImage"`
+		Type       string `json:"type"`
 	}
 	
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -965,13 +969,23 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	
+	// Share page with Open Graph tags so link previews (Bluesky, X, ...) show the image
+	id := strings.TrimSuffix(fn, ".png")
+	top := ""
+	if len(req.Items) > 0 {
+		top = req.Items[0].Name
+	}
+	writeShareAssets(resultsDir, id, img, shareMeta{
+		Title: req.Title, AlbumID: req.AlbumID, Type: req.Type, Tracks: len(req.Items), Top: top,
+	})
+
 	// Return relative URL (browser will use correct base)
 	url := "/results/" + fn
 	
 	// Send Discord notification
 	go notifyDiscordImageGenerated(req.Title, len(req.Items), url, r)
 	
-	writeJSON(w, http.StatusOK, map[string]string{"url": url})
+	writeJSON(w, http.StatusOK, map[string]string{"url": url, "page": "/s/" + id})
 }
 
 // fetchCoverImage downloads and decodes the album cover. Returns nil on error.
