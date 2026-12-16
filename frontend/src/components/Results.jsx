@@ -1,14 +1,13 @@
 import { useState, useEffect } from 'react'
 
 function Results({ tracks, albumName, shareUrl, album }) {
-  const isPlaylist = album?.type === 'playlist'
   // Album artist, used for the download/share file name
   const artistList = album?.artists?.length ? album.artists : tracks[0]?.album?.artists || []
   const albumArtist = artistList.map((a) => a.name).filter(Boolean).join(', ')
 
   // File name for download/share, e.g. "Aurora Vale - Midnight Echoes (Songbattle).png"
   const imageFileName = (() => {
-    const base = [isPlaylist ? '' : albumArtist, albumName || 'Ranking'].filter(Boolean).join(' - ')
+    const base = [albumArtist, albumName || 'Ranking'].filter(Boolean).join(' - ')
     const safe = base
       .replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ')
       .replace(/\s+/g, ' ')
@@ -46,9 +45,8 @@ function Results({ tracks, albumName, shareUrl, album }) {
     
     setRankedItems(items)
 
-    // Only the album/playlist and the order of track IDs are sent. The server
-    // looks up title, artist, cover and track names itself.
-    const type = isPlaylist ? 'playlist' : 'album'
+    // Only the album and the order of track IDs are sent. The server looks up
+    // title, artist, cover and track names itself.
     const id = album?.id || tracks[0]?.album?.id || ''
 
     try {
@@ -57,7 +55,6 @@ function Results({ tracks, albumName, shareUrl, album }) {
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
         body: JSON.stringify({
-          type,
           id,
           trackIds: ranked.map(([trackId]) => trackId),
         })

@@ -19,7 +19,7 @@ function Privacy() {
           <p>
             All music data is retrieved through a single server-side connection
             operated by the site owner. Your own accounts are never accessed. Search
-            terms and album or playlist links you enter are sent through our server
+            terms and album links you enter are sent through our server
             to fetch the matching music data.
           </p>
         </section>

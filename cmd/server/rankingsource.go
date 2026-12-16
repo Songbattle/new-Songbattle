@@ -14,10 +14,10 @@ import (
 	"time"
 )
 
-// rankingSource is the server-side truth about an album or playlist that a
-// ranking image is generated for. Title, artist, cover and track names come
-// from Spotify (or mock data), never from the client, so a ranking image can
-// only show real tracks of a real album/playlist.
+// rankingSource is the server-side truth about an album that a ranking image
+// is generated for. Title, artist, cover and track names come from Spotify (or
+// mock data), never from the client, so a ranking image can only show real
+// tracks of a real album.
 type rankingSource struct {
 	Title    string
 	Artist   string
@@ -26,7 +26,7 @@ type rankingSource struct {
 }
 
 var (
-	errSourceNotFound = errors.New("album or playlist not found")
+	errSourceNotFound = errors.New("album not found")
 	spotifyIDPattern  = regexp.MustCompile(`^[A-Za-z0-9]{1,64}$`)
 
 	sourceCacheMu sync.Mutex
@@ -41,20 +41,17 @@ type sourceCacheEntry struct {
 const (
 	sourceCacheTTL       = 10 * time.Minute
 	sourceCacheMax       = 500
-	maxSourcePages       = 20 // 20 pages x 50/100 tracks is plenty for any album/playlist
+	maxSourcePages       = 20 // 20 pages x 50 tracks is plenty for any album
 	maxRankingImageItems = 500
 )
 
-// loadRankingSource returns the title, artist, cover and tracks of an album or
-// playlist. Results are cached briefly to save Spotify API calls.
-func loadRankingSource(kind, id string) (*rankingSource, error) {
-	if kind != "album" && kind != "playlist" {
-		return nil, fmt.Errorf("invalid type %q", kind)
-	}
+// loadRankingSource returns the title, artist, cover and tracks of an album.
+// Results are cached briefly to save Spotify API calls.
+func loadRankingSource(id string) (*rankingSource, error) {
 	if !spotifyIDPattern.MatchString(id) {
 		return nil, fmt.Errorf("invalid id")
 	}
-	key := kind + ":" + id
+	key := id
 	now := time.Now()
 
 	sourceCacheMu.Lock()
@@ -67,11 +64,9 @@ func loadRankingSource(kind, id string) (*rankingSource, error) {
 	var src *rankingSource
 	var err error
 	if spotifyClientID == "" || spotifyClientSecret == "" {
-		src = mockRankingSource(kind, id)
-	} else if kind == "album" {
-		src, err = fetchAlbumSource(id)
+		src = mockRankingSource(id)
 	} else {
-		src, err = fetchPlaylistSource(id)
+		src, err = fetchAlbumSource(id)
 	}
 	if err != nil {
 		return nil, err
@@ -99,18 +94,9 @@ func mockTracks(id string, n int) []map[string]interface{} {
 	return tracks
 }
 
-func mockRankingSource(kind, id string) *rankingSource {
-	src := &rankingSource{Tracks: map[string]string{}}
-	n := 6
-	if kind == "album" {
-		src.Title = "Mock Album " + id
-		src.Artist = "Mock Artist"
-	} else {
-		n = 8
-		src.Title = "Mock Playlist " + id
-		src.Artist = "Playlist by Mock User"
-	}
-	for _, t := range mockTracks(id, n) {
+func mockRankingSource(id string) *rankingSource {
+	src := &rankingSource{Title: "Mock Album " + id, Artist: "Mock Artist", Tracks: map[string]string{}}
+	for _, t := range mockTracks(id, 6) {
 		src.Tracks[t["id"].(string)] = t["name"].(string)
 	}
 	return src
@@ -180,68 +166,6 @@ func fetchAlbumSource(id string) (*rankingSource, error) {
 	return src, nil
 }
 
-// playlistItemsPage is one page of playlist entries. Spotify renamed
-// "track" to "item" (and /tracks to /items) in February 2026, so both are read.
-type playlistItemsPage struct {
-	Items []struct {
-		Track *spotifyTrack `json:"track"`
-		Item  *spotifyTrack `json:"item"`
-	} `json:"items"`
-	Next string `json:"next"`
-}
-
-func fetchPlaylistSource(id string) (*rankingSource, error) {
-	var pl struct {
-		Name   string         `json:"name"`
-		Images []spotifyImage `json:"images"`
-		Owner  struct {
-			DisplayName string `json:"display_name"`
-		} `json:"owner"`
-	}
-	if err := spotifyGetJSON("https://api.spotify.com/v1/playlists/"+id, "/api/generate-image (playlist)", &pl); err != nil {
-		return nil, err
-	}
-
-	src := &rankingSource{Title: pl.Name, Tracks: map[string]string{}}
-	if pl.Owner.DisplayName != "" {
-		src.Artist = "Playlist by " + pl.Owner.DisplayName
-	}
-	if len(pl.Images) > 0 {
-		src.CoverURL = pl.Images[0].URL
-	}
-
-	// Same endpoint the app uses to load the tracks (/api/playlists/{id}/tracks),
-	// falling back to the newer /items endpoint.
-	var first playlistItemsPage
-	err := spotifyGetJSON("https://api.spotify.com/v1/playlists/"+id+"/tracks?limit=100", "/api/generate-image (playlist tracks)", &first)
-	if err != nil {
-		if err2 := spotifyGetJSON("https://api.spotify.com/v1/playlists/"+id+"/items?limit=100", "/api/generate-image (playlist items)", &first); err2 != nil {
-			return nil, err
-		}
-	}
-	page := first
-	for i := 0; ; i++ {
-		for _, it := range page.Items {
-			t := it.Track
-			if t == nil {
-				t = it.Item
-			}
-			if t != nil && t.ID != "" {
-				src.Tracks[t.ID] = t.Name
-			}
-		}
-		if page.Next == "" || i >= maxSourcePages || !isSpotifyAPIURL(page.Next) {
-			break
-		}
-		next := page.Next
-		page = playlistItemsPage{}
-		if err := spotifyGetJSON(next, "/api/generate-image (playlist tracks)", &page); err != nil {
-			return nil, err
-		}
-	}
-	return src, nil
-}
-
 // spotifyGetJSON GETs a Spotify API URL with the server token and decodes the
 // JSON response into v.
 func spotifyGetJSON(apiURL, label string, v interface{}) error {
@@ -286,7 +210,7 @@ func buildRankingItems(src *rankingSource, trackIDs []string) ([]resultItem, err
 	for i, id := range trackIDs {
 		name, ok := src.Tracks[id]
 		if !ok {
-			return nil, fmt.Errorf("track %q is not part of this album or playlist", id)
+			return nil, fmt.Errorf("track %q is not part of this album", id)
 		}
 		if seen[id] {
 			return nil, fmt.Errorf("track %q appears twice", id)

@@ -3,13 +3,10 @@ import { useState, useEffect } from 'react'
 function Voting({ tracks, onShowResults }) {
   const [votingIndex, setVotingIndex] = useState(0)
   const [progress, setProgress] = useState(0)
-  const [isPlaylistBattle, setIsPlaylistBattle] = useState(false)
 
   useEffect(() => {
     const idx = parseInt(localStorage.getItem('votingIndex') || '0', 10)
     setVotingIndex(idx)
-    const isPlaylist = localStorage.getItem('isPlaylistBattle') === 'true'
-    setIsPlaylistBattle(isPlaylist)
   }, [])
 
   const getNextPair = () => {
@@ -180,33 +177,10 @@ function Voting({ tracks, onShowResults }) {
     return null
   }
 
-  const getCoverImage = (track) => {
-    if (track.album?.images && track.album.images.length > 0) {
-      return track.album.images[0].url
-    }
-    return null
-  }
-
-  const aCover = isPlaylistBattle ? getCoverImage(a) : null
-  const bCover = isPlaylistBattle ? getCoverImage(b) : null
-
   return (
     <div style={{ marginTop: '14px' }}>
       <div className="voting">
         <div className="vote-card">
-          {aCover && (
-            <img
-              src={aCover}
-              alt={a.name}
-              style={{
-                width: '56px',
-                height: '56px',
-                objectFit: 'cover',
-                borderRadius: '4px',
-                marginBottom: '12px'
-              }}
-            />
-          )}
           <h3>{a.name}</h3>
           {a.artists && a.artists.length > 0 && (
             <p style={{ margin: '4px 0', opacity: 0.7, fontSize: '0.9em' }}>
@@ -239,19 +213,6 @@ function Voting({ tracks, onShowResults }) {
         </div>
 
         <div className="vote-card">
-          {bCover && (
-            <img
-              src={bCover}
-              alt={b.name}
-              style={{
-                width: '56px',
-                height: '56px',
-                objectFit: 'cover',
-                borderRadius: '4px',
-                marginBottom: '12px'
-              }}
-            />
-          )}
           <h3>{b.name}</h3>
           {b.artists && b.artists.length > 0 && (
             <p style={{ margin: '4px 0', opacity: 0.7, fontSize: '0.9em' }}>

@@ -89,7 +89,6 @@ func main() {
 	http.HandleFunc("/api/version", cors(versionHandler))
 	http.HandleFunc("/api/search", cors(searchHandler))
 	http.HandleFunc("/api/albums/", cors(albumTracksHandler))
-	http.HandleFunc("/api/playlists/", cors(playlistTracksHandler))
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
 
 	// serve result images
@@ -299,7 +298,7 @@ func adminLoginHandler(w http.ResponseWriter, r *http.Request) {
 	setCookie(w, r, spotifyStateCookie, state, "/admin-callback", oauthStateLifetime)
 
 	redirectURL := baseURL(r) + "/admin-callback"
-	scopes := "user-read-private user-read-email playlist-read-private playlist-read-collaborative user-library-read"
+	scopes := "user-read-private user-read-email user-library-read"
 	q := url.Values{
 		"response_type": {"code"},
 		"client_id":     {spotifyClientID},
@@ -676,17 +675,11 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	// support album or playlist search
+	// album search
 	q := r.URL.Query().Get("album")
 	searchType := "album"
 	if q == "" {
-		q = r.URL.Query().Get("playlist")
-		if q != "" {
-			searchType = "playlist"
-		}
-	}
-	if q == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing album or playlist query"})
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing album query"})
 		return
 	}
 	// support pagination params
@@ -700,7 +693,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if spotifyClientID == "" || spotifyClientSecret == "" {
-		// return mock albums or playlists with paging and images
+		// return mock albums with paging and images
 		total := 50
 		items := []map[string]interface{}{}
 		start := offset + 1
@@ -710,14 +703,9 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		}
 		for i := start; i <= end; i++ {
 			id := fmt.Sprintf("%s%d", searchType[:3], i)
-			if searchType == "album" {
-				// mock total_tracks between 8 and 15
-				tt := 8 + ((i - start) % 8)
-				items = append(items, map[string]interface{}{"id": id, "name": fmt.Sprintf("%s — Album %d", q, i), "artists": []map[string]string{{"name": "Mock Artist"}}, "images": []map[string]string{{"url": fmt.Sprintf("https://picsum.photos/seed/%s-%d/80", q, i)}}, "total_tracks": tt})
-			} else {
-				// playlist mock: include owner and images
-				items = append(items, map[string]interface{}{"id": id, "name": fmt.Sprintf("%s — Playlist %d", q, i), "owner": map[string]string{"display_name": "Mock User"}, "images": []map[string]string{{"url": fmt.Sprintf("https://picsum.photos/seed/%s-pl-%d/80", q, i)}}, "tracks": map[string]int{"total": 15}})
-			}
+			// mock total_tracks between 8 and 15
+			tt := 8 + ((i - start) % 8)
+			items = append(items, map[string]interface{}{"id": id, "name": fmt.Sprintf("%s — Album %d", q, i), "artists": []map[string]string{{"name": "Mock Artist"}}, "images": []map[string]string{{"url": fmt.Sprintf("https://picsum.photos/seed/%s-%d/80", q, i)}}, "total_tracks": tt})
 		}
 		// compute next/previous as relative API URLs
 		var nextURL *string = nil
@@ -829,59 +817,6 @@ func albumTracksHandler(w http.ResponseWriter, r *http.Request) {
 	w.Write(body)
 }
 
-func playlistTracksHandler(w http.ResponseWriter, r *http.Request) {
-	// Expect path /api/playlists/{id}/tracks
-	p := strings.TrimPrefix(r.URL.Path, "/api/playlists/")
-	metaOnly := !strings.HasSuffix(strings.Trim(p, "/"), "/tracks")
-	id := strings.TrimSuffix(p, "/tracks")
-	id = strings.Trim(id, "/")
-	if id == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing playlist id"})
-		return
-	}
-	if metaOnly {
-		// /api/playlists/{id}: metadata only, used for shared deep links
-		if spotifyClientID == "" || spotifyClientSecret == "" {
-			writeJSON(w, http.StatusOK, map[string]interface{}{"id": id, "name": "Mock Playlist " + id, "images": []interface{}{}})
-			return
-		}
-		proxySpotify(w, fmt.Sprintf("https://api.spotify.com/v1/playlists/%s", id), "/api/playlists")
-		return
-	}
-	if spotifyClientID == "" || spotifyClientSecret == "" {
-		writeJSON(w, http.StatusOK, map[string]interface{}{"items": mockTracks(id, 8)})
-		return
-	}
-	
-	token, err := getValidToken()
-	if err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "no valid token available"})
-		return
-	}
-	
-	apiURL := fmt.Sprintf("https://api.spotify.com/v1/playlists/%s/tracks", id)
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, apiURL, nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	
-	// Check for rate limit or errors
-	if resp.StatusCode == 429 {
-		notifyDiscordRateLimit()
-	} else if resp.StatusCode >= 400 {
-		notifyDiscordError("/api/playlists/tracks", resp.StatusCode, string(body))
-	}
-	
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(resp.StatusCode)
-	w.Write(body)
-}
-
 // configHandler exposes small runtime config values (e.g. share link) from env
 func configHandler(w http.ResponseWriter, r *http.Request) {
 	share := os.Getenv("SHARE_URL")
@@ -911,7 +846,7 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	
-	// The client only sends which album/playlist and the order of its track
+	// The client only sends which album and the order of its track
 	// IDs. Everything shown on the image (title, artist, cover, track names,
 	// share URL) is looked up server-side, so nobody can generate an image
 	// with made-up content.
@@ -928,8 +863,12 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 	if req.Type == "" {
 		req.Type = "album"
 	}
+	if req.Type != "album" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid type"})
+		return
+	}
 
-	src, err := loadRankingSource(req.Type, req.ID)
+	src, err := loadRankingSource(req.ID)
 	if err != nil {
 		status := http.StatusBadGateway
 		if errors.Is(err, errSourceNotFound) {

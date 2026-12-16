@@ -74,7 +74,7 @@ function App() {
       setShowPrivacy(true)
     }
 
-    // Open a shared album/playlist from the URL hash (#album=ID / #playlist=ID)
+    // Open a shared album from the URL hash (#album=ID)
     loadFromHash()
 
     // Handle browser navigation
@@ -139,40 +139,27 @@ function App() {
   }
 
   const loadFromHash = async () => {
-    const m = window.location.hash.match(/^#(album|playlist)=([A-Za-z0-9]+)$/i)
+    const m = window.location.hash.match(/^#album=([A-Za-z0-9]+)$/i)
     if (!m) return
-    const type = m[1].toLowerCase()
-    const id = m[2]
-    if (currentRef.current === `${type}:${id}`) return
-    const meta = await api(`/api/${type}s/${id}`)
+    const id = m[1]
+    if (currentRef.current === id) return
+    const meta = await api(`/api/albums/${id}`)
     if (!meta || meta.error || !meta.id) {
-      setLoginInfo({ type: 'warning', message: `Could not load the shared ${type}.` })
+      setLoginInfo({ type: 'warning', message: 'Could not load the shared album.' })
       setTimeout(() => setLoginInfo(null), 8000)
       return
     }
-    handleSelectAlbum({ ...meta, type })
+    handleSelectAlbum(meta)
   }
 
   const handleSelectAlbum = async (album) => {
-    currentRef.current = `${album.type}:${album.id}`
-    if (window.location.hash !== `#${album.type}=${album.id}`) {
-      window.history.replaceState({}, '', `${window.location.pathname}#${album.type}=${album.id}`)
+    currentRef.current = album.id
+    if (window.location.hash !== `#album=${album.id}`) {
+      window.history.replaceState({}, '', `${window.location.pathname}#album=${album.id}`)
     }
     setCurrentAlbum(album)
-    const endpoint =
-      album.type === 'playlist'
-        ? `/api/playlists/${album.id}/tracks`
-        : `/api/albums/${album.id}/tracks`
-    const res = await api(endpoint)
-    let trackList = res.items || []
-    
-    // Normalize tracks: Spotify playlists have {track: {...}}, albums have {id, name, ...}
-    trackList = trackList.map(item => {
-      if (item.track) {
-        return item.track // Unwrap playlist track
-      }
-      return item // Already unwrapped (album)
-    }).filter(t => t && t.id && t.name)
+    const res = await api(`/api/albums/${album.id}/tracks`)
+    const trackList = (res.items || []).filter((t) => t && t.id && t.name)
     
     setTracks(trackList)
     setVotingActive(false)
@@ -181,12 +168,12 @@ function App() {
     // Auto-start voting if enough tracks
     if (trackList.length >= 2) {
       setTimeout(() => {
-        startVotingWithTracks(trackList, album)
+        startVotingWithTracks(trackList)
       }, 100)
     }
   }
 
-  const startVotingWithTracks = (trackList, albumData) => {
+  const startVotingWithTracks = (trackList) => {
     if (trackList.length < 2) return
     
     // Use the old efficient merge-sort algorithm with equal-linking
@@ -230,9 +217,7 @@ function App() {
     localStorage.setItem('nrec', '0')
     localStorage.setItem('votingIndex', '0')
     localStorage.setItem('scores', JSON.stringify({}))
-    
-    // Store whether this is a playlist battle (to show covers)
-    localStorage.setItem('isPlaylistBattle', albumData?.type === 'playlist' ? 'true' : 'false')
+    localStorage.removeItem('isPlaylistBattle') // left over from the removed playlist mode
     
     setVotingActive(true)
     setResultsActive(false)
