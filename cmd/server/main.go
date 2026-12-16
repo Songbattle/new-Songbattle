@@ -919,6 +919,7 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 	
 	var req struct {
 		Title      string `json:"title"`
+		Artist     string `json:"artist"`
 		AlbumID    string `json:"albumId"`
 		Items      []resultItem `json:"items"`
 		ShareURL   string `json:"shareUrl"`
@@ -941,7 +942,7 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 	if req.CoverImage != "" {
 		cover = fetchCoverImage(req.CoverImage)
 	}
-	img := renderResultImage(req.Title, req.Items, cover, req.ShareURL)
+	img := renderResultImage(req.Title, req.Artist, req.Items, cover, req.ShareURL)
 	
 	// Save to file
 	// Generate filename: albumId_randomstring.png

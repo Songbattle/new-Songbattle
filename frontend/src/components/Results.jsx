@@ -29,6 +29,13 @@ function Results({ tracks, albumName, shareUrl, album }) {
     
     setRankedItems(items)
 
+    // Artist (albums) or owner (playlists) shown under the title
+    const artistList = album?.artists?.length ? album.artists : tracks[0]?.album?.artists || []
+    const artist =
+      album?.type === 'playlist'
+        ? (album?.owner?.display_name ? `Playlist by ${album.owner.display_name}` : '')
+        : artistList.map((a) => a.name).filter(Boolean).join(', ')
+
     // Get cover image URL
     const coverImage = album?.images?.[0]?.url || ''
     
@@ -49,6 +56,7 @@ function Results({ tracks, albumName, shareUrl, album }) {
         credentials: 'include',
         body: JSON.stringify({
           title: albumName,
+          artist: artist,
           albumId: albumId,
           items: items,
           shareUrl: shareUrl || '',
