@@ -904,3 +904,111 @@ button.ghost:not(:disabled):hover {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+
+/* Easter eggs for albums with only one or two tracks */
+.easter-egg {
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+  padding: 24px 14px;
+}
+
+.easter-trophy {
+  font-size: 64px;
+  line-height: 1;
+  padding: 0;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  animation: easter-bounce 1.2s ease-in-out infinite;
+}
+
+.easter-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.easter-confetti span {
+  position: absolute;
+  top: -30px;
+  font-size: 20px;
+  opacity: 0;
+  animation: easter-fall 2s ease-in forwards;
+}
+
+.easter-podium {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.easter-step {
+  width: 86px;
+  border-radius: 6px 6px 0 0;
+  background: rgba(255, 255, 255, 0.06);
+  font-weight: 700;
+  font-size: 20px;
+  padding-top: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.easter-step small {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.easter-step.first { height: 72px; background: rgba(29, 185, 84, 0.25); }
+.easter-step.second { height: 56px; }
+.easter-step.third { height: 46px; }
+
+.easter-showdown {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+  margin-bottom: 14px;
+  border-color: rgba(29, 185, 84, 0.3);
+}
+
+.easter-glove {
+  font-size: 28px;
+  display: inline-block;
+}
+
+.easter-glove.left { transform: scaleX(-1); animation: easter-punch-left 1.4s ease-in-out infinite; }
+.easter-glove.right { animation: easter-punch-right 1.4s ease-in-out infinite; }
+
+@keyframes easter-bounce {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-8px) rotate(-6deg); }
+  75% { transform: translateY(-8px) rotate(6deg); }
+}
+
+@keyframes easter-fall {
+  0% { opacity: 1; transform: translateY(0) rotate(0); }
+  100% { opacity: 0; transform: translateY(380px) rotate(360deg); }
+}
+
+@keyframes easter-punch-left {
+  0%, 100% { transform: scaleX(-1) translateX(0); }
+  50% { transform: scaleX(-1) translateX(-8px); }
+}
+
+@keyframes easter-punch-right {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .easter-trophy,
+  .easter-glove.left,
+  .easter-glove.right { animation: none; }
+  .easter-confetti { display: none; }
+}

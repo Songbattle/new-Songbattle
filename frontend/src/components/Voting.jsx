@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { FinalShowdown } from './EasterEgg'
 
 function Voting({ tracks, onShowResults }) {
   const [votingIndex, setVotingIndex] = useState(0)
@@ -179,6 +180,7 @@ function Voting({ tracks, onShowResults }) {
 
   return (
     <div style={{ marginTop: '14px' }}>
+      {tracks.length === 2 && <FinalShowdown />}
       <div className="voting">
         <div className="vote-card">
           <h3>{a.name}</h3>
