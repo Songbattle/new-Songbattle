@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LoneChampion } from './EasterEgg'
 
 function AlbumView({ album, tracks, onBack, votingActive }) {
   const [showTracks, setShowTracks] = useState(false)
@@ -57,7 +58,7 @@ function AlbumView({ album, tracks, onBack, votingActive }) {
       </div>
 
       <div className="card tracks" style={{ marginTop: '14px' }}>
-        <div>{tracks.length} Tracks</div>
+        <div>{tracks.length} {tracks.length === 1 ? 'Track' : 'Tracks'}</div>
         <div style={{ marginTop: '8px' }}>
           <button
             className="ghost"
@@ -77,11 +78,7 @@ function AlbumView({ album, tracks, onBack, votingActive }) {
         )}
       </div>
 
-      {tracks.length < 2 && (
-        <div style={{ marginTop: '14px', color: 'var(--muted)' }}>
-          Not enough tracks to vote.
-        </div>
-      )}
+      {tracks.length === 1 && <LoneChampion track={tracks[0]} />}
     </div>
   )
 }
