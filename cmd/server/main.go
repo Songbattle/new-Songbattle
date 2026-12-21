@@ -97,6 +97,9 @@ func main() {
 	// share pages with link preview tags for result images
 	http.HandleFunc("/s/", sharePageHandler)
 
+	// Chrome Private Prefetch Proxy traffic advice
+	http.HandleFunc("/.well-known/traffic-advice", trafficAdviceHandler)
+
 	// static files - serve built React app from web/dist with SPA fallback
 	http.HandleFunc("/", spaHandler)
 
