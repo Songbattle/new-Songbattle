@@ -36,12 +36,11 @@ function Results({ tracks, albumName, shareUrl, album }) {
   }, [])
 
   const generateImage = async () => {
-    const scores = JSON.parse(localStorage.getItem('scores') || '{}')
-    const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1])
-    const items = ranked.map(([id, sc], i) => {
-      const t = tracks.find((tt) => tt.id === id)
-      return { rank: i + 1, name: t ? t.name : id, score: sc }
-    })
+    // Once voting is done, the first list of the merge sort holds the indices of
+    // all tracks in ranked order, including tracks that never won a battle.
+    const lstMember = JSON.parse(localStorage.getItem('lstMember') || '[]')
+    const ranked = (lstMember[0] || []).map((idx) => tracks[idx]).filter(Boolean)
+    const items = ranked.map((t, i) => ({ rank: i + 1, name: t.name }))
     
     setRankedItems(items)
 
@@ -56,7 +55,7 @@ function Results({ tracks, albumName, shareUrl, album }) {
         credentials: 'include',
         body: JSON.stringify({
           id,
-          trackIds: ranked.map(([trackId]) => trackId),
+          trackIds: ranked.map((t) => t.id),
         })
       })
 
