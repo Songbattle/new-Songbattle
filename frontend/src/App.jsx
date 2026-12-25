@@ -53,7 +53,7 @@ function App() {
   const [votingActive, setVotingActive] = useState(false)
   const [resultsActive, setResultsActive] = useState(false)
   const [showPrivacy, setShowPrivacy] = useState(false)
-  const [tokenStatus, setTokenStatus] = useState(false)
+  const [tokenStatus, setTokenStatus] = useState(null) // null: not known yet
   const [loginInfo, setLoginInfo] = useState(null)
   const currentRef = useRef(null)
 
@@ -111,7 +111,7 @@ function App() {
   const loadTokenStatus = async () => {
     try {
       const status = await api('/api/token-status')
-      setTokenStatus(status && status.hasToken)
+      setTokenStatus(Boolean(status && status.hasToken))
     } catch (e) {
       setTokenStatus(false)
     }

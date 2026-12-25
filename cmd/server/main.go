@@ -738,6 +738,12 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Real Spotify search
+	cacheKey := fmt.Sprintf("%d|%d|%s", offset, limit, strings.ToLower(strings.TrimSpace(q)))
+	if body, ok := albumSearchCache.get(cacheKey); ok {
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(body)
+		return
+	}
 	token, err := getValidToken()
 	if err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "no valid token available"})
@@ -753,13 +759,15 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
+	body, readErr := io.ReadAll(resp.Body)
 	
 	// Check for rate limit or errors
 	if resp.StatusCode == 429 {
 		notifyDiscordRateLimit()
 	} else if resp.StatusCode >= 400 {
 		notifyDiscordError("/api/search", resp.StatusCode, string(body))
+	} else if resp.StatusCode == http.StatusOK && readErr == nil {
+		albumSearchCache.put(cacheKey, body)
 	}
 	
 	w.Header().Set("Content-Type", "application/json")

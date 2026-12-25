@@ -6,7 +6,7 @@ function Header({ tokenStatus }) {
         Songbattle
       </h1>
       <div className="top-actions">
-        {!tokenStatus && (
+        {tokenStatus === false && (
           <div style={{ color: 'var(--muted)', fontSize: '14px' }}>No function available</div>
         )}
       </div>

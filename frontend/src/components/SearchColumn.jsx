@@ -1,273 +1,202 @@
 import { useState, useEffect, useRef } from 'react'
 import api from '../utils/api'
 
-const PAGE_LIMIT = 10
+const PAGE_LIMIT = 10 // Spotify's maximum for search in development mode
+const DEBOUNCE_MS = 250
+const CACHE_MAX = 100
 
-function SearchColumn({ onSelect, disabled, initialSearchQuery, initialLimit }) {
-  const [query, setQuery] = useState('')
-  const [suggestions, setSuggestions] = useState([])
-  const [results, setResults] = useState([])
-  const [page, setPage] = useState(0)
-  const [offset, setOffset] = useState(0)
-  const [total, setTotal] = useState(0)
-  const [nextUrl, setNextUrl] = useState(null)
-  const [prevUrl, setPrevUrl] = useState(null)
-  const [loading, setLoading] = useState(false)
+// Kept outside the component so that coming back from an album shows the
+// previous search again, without loading it a second time.
+const cache = new Map()
+let lastSearch = { query: '', page: 0 }
+
+async function loadAlbums(query, page, limit) {
+  const key = JSON.stringify([query.toLowerCase(), page, limit])
+  if (cache.has(key)) return cache.get(key)
+
+  const offset = page * limit
+  const res = await api(`/api/search?album=${encodeURIComponent(query)}&offset=${offset}&limit=${limit}`)
+  if (!res.albums) throw new Error('Search failed')
+
+  // A battle needs at least 2 tracks
+  const items = (res.albums.items || []).filter((it) => it && it.id && Number(it.total_tracks) >= 2)
+  const result = { items, offset, limit, total: res.albums.total || 0 }
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value)
+  cache.set(key, result)
+  return result
+}
+
+// Smallest cover that is still sharp on high-resolution screens
+function coverUrl(item) {
+  const images = item.images || []
+  const fitting = images.filter((img) => img.width >= 128).sort((a, b) => a.width - b.width)
+  return (fitting[0] || images[0])?.url || `https://picsum.photos/seed/${item.id}/128`
+}
+
+function SearchColumn({ onSelect, disabled, defaultQuery, defaultLimit }) {
+  const [input, setInput] = useState(lastSearch.query)
+  // What should be shown; an empty query stands for the default albums
+  const [search, setSearch] = useState(lastSearch)
+  // What is shown; stays visible until the next search has been answered
+  const [shown, setShown] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
   const debounceTimer = useRef(null)
+  const inputRef = useRef(null)
 
-  const label = 'Albums'
-  const placeholder = 'Search album...'
+  useEffect(() => () => clearTimeout(debounceTimer.current), [])
 
-  // Initial search if initialSearchQuery is provided
   useEffect(() => {
-    if (initialSearchQuery && !disabled) {
-      fetchSearch(initialSearchQuery, 0, true)
-    }
-  }, [initialSearchQuery, disabled])
-
-  const handleInputChange = (e) => {
-    if (disabled) return
-    
-    const val = e.target.value
-    setQuery(val)
-
-    clearTimeout(debounceTimer.current)
-    if (!val.trim()) {
-      setSuggestions([])
+    lastSearch = search
+    if (disabled) {
+      setLoading(false)
       return
     }
-
-    debounceTimer.current = setTimeout(() => {
-      fetchSuggestions(val.trim())
-    }, 320)
-  }
-
-  const fetchSuggestions = async (q) => {
-    const res = await api(
-      `/api/search?album=${encodeURIComponent(q)}&offset=0&limit=5`
-    )
-    const coll = res.albums || {}
-    let items = (coll.items || []).filter(Boolean)
-    // Filter out items with less than 2 tracks
-    items = items.filter(
-      (it) => it && it.total_tracks && parseInt(it.total_tracks) >= 2
-    )
-    setSuggestions(items.slice(0, 5))
-  }
-
-  const handleSearch = async () => {
-    const q = query.trim()
-    if (!q) return alert('Please enter a search term')
-    setSuggestions([])
-    setPage(0)
-    setOffset(0)
-    await fetchSearch(q, 0, false)
-  }
-
-  const fetchSearch = async (q, pageOrUrl, isInitial = false) => {
-    let url
-    if (typeof pageOrUrl === 'string' && pageOrUrl) {
-      if (pageOrUrl.startsWith('http')) {
-        url = `/api/search?next=${encodeURIComponent(pageOrUrl)}`
-      } else {
-        url = pageOrUrl
-      }
-    } else {
-      const pg = pageOrUrl || 0
-      const off = pg * PAGE_LIMIT
-      const limit = isInitial && initialLimit ? initialLimit : PAGE_LIMIT
-      url = `/api/search?album=${encodeURIComponent(q)}&offset=${off}&limit=${limit}`
-    }
-
+    let outdated = false
     setLoading(true)
-    try {
-      const res = await api(url)
-      const coll = res.albums || {}
-      let items = (coll.items || []).filter(Boolean)
-      // Filter out items with less than 2 tracks
-      items = items.filter(
-        (it) => it && it.total_tracks && parseInt(it.total_tracks) >= 2
-      )
-      setResults(items)
-      setTotal(coll.total || items.length)
-      setOffset(coll.offset || 0)
-      setNextUrl(coll.next || null)
-      setPrevUrl(coll.previous || null)
-      if (typeof pageOrUrl === 'number') setPage(pageOrUrl)
-    } finally {
-      setLoading(false)
+    setFailed(false)
+    loadAlbums(search.query || defaultQuery, search.page, search.query ? PAGE_LIMIT : defaultLimit)
+      .then((result) => {
+        if (!outdated) setShown({ ...result, query: search.query })
+      })
+      .catch(() => {
+        if (!outdated) setFailed(true)
+      })
+      .finally(() => {
+        if (!outdated) setLoading(false)
+      })
+    // A slow answer must not replace the results of a newer search
+    return () => {
+      outdated = true
     }
+  }, [search, disabled, defaultQuery, defaultLimit])
+
+  const searchFor = (value) => {
+    clearTimeout(debounceTimer.current)
+    const query = value.trim()
+    setSearch((prev) => (prev.query === query ? prev : { query, page: 0 }))
   }
 
-  const handlePrev = () => {
-    if (prevUrl) {
-      fetchSearch(query, prevUrl)
+  const handleInputChange = (e) => {
+    const value = e.target.value
+    setInput(value)
+    clearTimeout(debounceTimer.current)
+    if (!value.trim()) {
+      searchFor('')
     } else {
-      const newPage = Math.max(0, page - 1)
-      setPage(newPage)
-      fetchSearch(query, newPage)
+      debounceTimer.current = setTimeout(() => searchFor(value), DEBOUNCE_MS)
     }
   }
 
-  const handleNext = () => {
-    if (nextUrl) {
-      fetchSearch(query, nextUrl)
-    } else {
-      const maxPage = Math.max(0, Math.ceil(total / PAGE_LIMIT) - 1)
-      const newPage = Math.min(maxPage, page + 1)
-      setPage(newPage)
-      fetchSearch(query, newPage)
-    }
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    if (failed) retry()
+    searchFor(input)
+    // Close the on-screen keyboard, it covers the results
+    if (window.matchMedia('(pointer: coarse)').matches) inputRef.current?.blur()
   }
 
-  const handleSuggestionClick = (item, openDirectly) => {
-    if (openDirectly) {
-      setSuggestions([])
-      onSelect({ ...item, type: 'album' })
-    } else {
-      setQuery(item.name)
-      setSuggestions([])
-    }
-  }
+  const retry = () => setSearch((prev) => ({ ...prev }))
+  const goToPage = (page) => setSearch((prev) => ({ ...prev, page }))
 
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault()
-      handleSearch()
-    }
-  }
-
-  useEffect(() => {
-    const handleClickOutside = (e) => {
-      if (suggestions.length > 0 && !e.target.closest('.search-input-wrapper')) {
-        setSuggestions([])
-      }
-    }
-    document.addEventListener('click', handleClickOutside)
-    return () => document.removeEventListener('click', handleClickOutside)
-  }, [suggestions.length])
+  const pagerReady = shown && shown.query === search.query
+  const rangeEnd = shown ? Math.min(shown.offset + shown.limit, shown.total) : 0
 
   return (
-    <div style={{ flex: 1 }}>
-      <label style={{ display: 'block', fontSize: '12px', color: 'var(--muted)' }}>
-        {label}
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <label htmlFor="album-search" style={{ display: 'block', fontSize: '12px', color: 'var(--muted)' }}>
+        Albums
       </label>
-      <div className="search-input-wrapper" style={{ position: 'relative' }}>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+      <form className="search-form" role="search" onSubmit={handleSubmit}>
+        <div className="search-field">
           <input
+            id="album-search"
+            ref={inputRef}
             type="text"
-            placeholder={placeholder}
-            value={query}
+            placeholder="Search album..."
+            value={input}
             onChange={handleInputChange}
-            onKeyDown={handleKeyDown}
             autoComplete="off"
+            enterKeyHint="search"
             disabled={disabled}
-            style={disabled ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
           />
-          <button onClick={handleSearch} disabled={loading || disabled}>
-            Search
+          <span className={`search-spinner${loading ? ' active' : ''}`} aria-hidden="true" />
+        </div>
+        <button type="submit" disabled={disabled}>
+          Search
+        </button>
+      </form>
+
+      {failed && (
+        <div className="search-message" role="alert">
+          Search failed.
+          <button type="button" className="ghost" onClick={retry}>
+            Try again
           </button>
         </div>
-
-        {suggestions.length > 0 && (
-          <div className="suggestions" style={{ position: 'absolute', top: 'calc(100% + 4px)', left: 0, right: 0, zIndex: 1000 }}>
-          {suggestions.filter(Boolean).map((item) => {
-            if (!item || !item.id) return null
-            const img =
-              item.images?.[0]?.url ||
-              `https://picsum.photos/seed/${item.id}/56`
-            const subtitle = item.artists?.map((a) => a.name).join(', ') || ''
-            return (
-              <div
-                key={item.id}
-                className="suggestion"
-                onClick={() => handleSuggestionClick(item, false)}
-              >
-                <img src={img} alt="cover" />
-                <div className="meta">
-                  <strong>{item.name}</strong>
-                  <div style={{ color: 'var(--muted)', fontSize: '13px' }}>
-                    {subtitle}
-                  </div>
-                </div>
-                <button
-                  className="ghost openBtn"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    handleSuggestionClick(item, true)
-                  }}
-                >
-                  Open
-                </button>
-              </div>
-            )
-          })}
-        </div>
       )}
-      </div>
 
-      {results.length > 0 && (
-        <>
-          <div className="album-list" style={{ marginTop: '12px' }}>
-            {results.filter(Boolean).map((item) => {
-              if (!item || !item.id) return null
-              const img =
-                item.images?.[0]?.url ||
-                `https://picsum.photos/seed/${item.id}/64`
-              const subtitle = item.artists?.map((a) => a.name).join(', ') || ''
-              return (
-                <div key={item.id} className="album">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                    <img className="cover" src={img} alt="cover" />
-                    <div className="meta">
-                      <strong>{item.name}</strong>
-                      <div className="muted">{subtitle}</div>
-                    </div>
-                  </div>
-                  <div>
-                    <button
-                      className="ghost"
-                      onClick={() =>
-                        onSelect({ ...item, type: 'album' })
-                      }
-                    >
-                      Select
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+      {!shown && loading && (
+        <ul className="album-list search-results" aria-hidden="true">
+          {Array.from({ length: defaultLimit }, (_, i) => (
+            <li key={i} className="album placeholder">
+              <span className="cover" />
+              <span className="meta">
+                <span className="placeholder-line" />
+                <span className="placeholder-line short" />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
 
-          <div
-            style={{
-              marginTop: '8px',
-              display: 'flex',
-              gap: '8px',
-              alignItems: 'center',
-            }}
-          >
-            <button
-              className="ghost"
-              onClick={handlePrev}
-              disabled={offset <= 0}
-            >
-              Previous
-            </button>
-            <div style={{ color: 'var(--muted)' }}>
-              {total <= 0
-                ? '0 of 0'
-                : `${Math.min(offset + 1, total)}–${Math.min(offset + PAGE_LIMIT, total)} of ${total}`}
+      {shown && !failed && !disabled && (
+        <div className={`search-results${loading ? ' stale' : ''}`} aria-busy={loading}>
+          {shown.items.length === 0 && (
+            <div className="search-message" role="status">
+              {shown.total > shown.limit
+                ? 'No albums with at least 2 tracks on this page.'
+                : `No albums found for “${shown.query || defaultQuery}”.`}
             </div>
-            <button
-              className="ghost"
-              onClick={handleNext}
-              disabled={offset + PAGE_LIMIT >= total}
-            >
-              Next
-            </button>
-          </div>
-        </>
+          )}
+
+          <ul className="album-list">
+            {shown.items.map((item) => (
+              <li key={item.id}>
+                <button type="button" className="album" onClick={() => onSelect({ ...item, type: 'album' })}>
+                  <img className="cover" src={coverUrl(item)} alt="" />
+                  <span className="meta">
+                    <strong>{item.name}</strong>
+                    <span className="muted">{item.artists?.map((a) => a.name).join(', ')}</span>
+                  </span>
+                  <span className="album-select" aria-hidden="true">Select</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {shown.total > 0 && (
+            <div className="search-pager">
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => goToPage(search.page - 1)}
+                disabled={!pagerReady || search.page <= 0}
+              >
+                Previous
+              </button>
+              <div>{`${Math.min(shown.offset + 1, shown.total)}–${rangeEnd} of ${shown.total}`}</div>
+              <button
+                type="button"
+                className="ghost"
+                onClick={() => goToPage(search.page + 1)}
+                disabled={!pagerReady || (search.page + 1) * shown.limit >= shown.total}
+              >
+                Next
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </div>
   )
