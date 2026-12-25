@@ -1,9 +1,19 @@
 import { useState, useEffect } from 'react'
 import { FinalShowdown } from './EasterEgg'
 
+// Most votes that can still be needed. Merging two lists takes at most one vote
+// less than they have songs together, and fewer once one list runs out, so the
+// exact number is not known in advance. Lists are merged in pairs from the end.
+function maxRemainingVotes(lstMember, { cmp1, cmp2, head1, head2 }) {
+  let votes = lstMember[cmp1].length - head1 + (lstMember[cmp2].length - head2) - 1
+  for (let i = cmp1 - 2; i > 0; i -= 2) {
+    votes += lstMember[i].length + lstMember[i + 1].length - 1
+  }
+  return votes
+}
+
 function Voting({ tracks, onShowResults }) {
   const [votingIndex, setVotingIndex] = useState(0)
-  const [progress, setProgress] = useState(0)
 
   useEffect(() => {
     const idx = parseInt(localStorage.getItem('votingIndex') || '0', 10)
@@ -19,8 +29,6 @@ function Voting({ tracks, onShowResults }) {
     let head2 = parseInt(localStorage.getItem('head2') || '0', 10)
     let rec = JSON.parse(localStorage.getItem('rec') || '[]')
     let nrec = parseInt(localStorage.getItem('nrec') || '0', 10)
-    let finishSize = parseInt(localStorage.getItem('finishSize') || '0', 10)
-    const totalSize = parseInt(localStorage.getItem('totalSize') || '0', 10)
 
     if (cmp1 < 0 || cmp2 < 0) {
       return null // Voting finished
@@ -33,7 +41,7 @@ function Voting({ tracks, onShowResults }) {
       return null
     }
 
-    return { aIdx, bIdx, head1, head2, cmp1, cmp2, rec, nrec, equal, finishSize, totalSize }
+    return { lstMember, aIdx, bIdx, head1, head2, cmp1, cmp2, rec, nrec, equal }
   }
 
   const recordVote = (winnerIdx) => {
@@ -48,7 +56,6 @@ function Voting({ tracks, onShowResults }) {
     let rec = JSON.parse(localStorage.getItem('rec') || '[]')
     let nrec = parseInt(localStorage.getItem('nrec') || '0', 10)
     let equal = JSON.parse(localStorage.getItem('equal') || '{}')
-    let finishSize = parseInt(localStorage.getItem('finishSize') || '0', 10)
 
     // Get current pair
     if (cmp1 < 0 || cmp2 < 0) {
@@ -86,22 +93,18 @@ function Voting({ tracks, onShowResults }) {
       rec[nrec++] = bIdx
       head1++
       head2++
-      finishSize++ // One comparison made
     } else if (winnerIdx === aIdx) {
       // Left wins
       rec[nrec++] = aIdx
       head1++
-      finishSize++ // One comparison made
     } else if (winnerIdx === bIdx) {
       // Right wins
       rec[nrec++] = bIdx
       head2++
-      finishSize++ // One comparison made
     } else if (winnerIdx === null) {
       // No opinion - choose left by default but don't score
       rec[nrec++] = aIdx
       head1++
-      finishSize++ // One comparison made
     }
 
     // Check if one list is exhausted
@@ -149,18 +152,12 @@ function Voting({ tracks, onShowResults }) {
     localStorage.setItem('nrec', String(nrec))
     localStorage.setItem('equal', JSON.stringify(equal))
     localStorage.setItem('scores', JSON.stringify(scores))
-    localStorage.setItem('finishSize', String(finishSize))
     localStorage.setItem('lstMember', JSON.stringify(lstMember))
     
     const newIdx = votingIndex + 1
     localStorage.setItem('votingIndex', String(newIdx))
     setVotingIndex(newIdx)
-    
-    // Calculate progress
-    const totalComparisons = Math.ceil(tracks.length * Math.log2(tracks.length))
-    const currentProgress = Math.floor((finishSize * 100) / totalComparisons)
-    setProgress(currentProgress)
-    
+
     if (cmp1 < 0) {
       onShowResults()
     }
@@ -170,6 +167,8 @@ function Voting({ tracks, onShowResults }) {
   if (!state) {
     return null
   }
+
+  const maxVotes = votingIndex + maxRemainingVotes(state.lstMember, state)
 
   const a = tracks[state.aIdx]
   const b = tracks[state.bIdx]
@@ -239,7 +238,7 @@ function Voting({ tracks, onShowResults }) {
       </div>
 
       <div className="progress">
-        Vote #{votingIndex + 1} — {votingIndex + 1}/{Math.ceil(tracks.length * Math.log2(tracks.length))}
+        Vote {votingIndex + 1} of {maxVotes > votingIndex + 1 ? 'up to ' : ''}{maxVotes}
       </div>
     </div>
   )
