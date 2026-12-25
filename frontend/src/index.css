@@ -117,7 +117,17 @@ input[type='text']::placeholder {
   border: 1px solid rgba(255, 255, 255, 0.03);
 }
 
+.album-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
 .album-list .album {
+  width: 100%;
+  color: var(--white);
+  font: inherit;
+  text-align: left;
   padding: 10px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.03);
@@ -125,14 +135,15 @@ input[type='text']::placeholder {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 12px;
+  gap: 16px;
 }
 
 .album-list .album .cover {
+  background: rgba(255, 255, 255, 0.06);
   width: 64px;
   height: 64px;
   border-radius: 8px;
-  flex: 0 0 64px;
+  flex: none;
   object-fit: cover;
 }
 
@@ -143,10 +154,12 @@ input[type='text']::placeholder {
 
 .album-list .album .meta strong {
   display: block;
+  overflow-wrap: anywhere;
   margin-bottom: 4px;
 }
 
 .album-list .album .muted {
+  display: block;
   color: var(--muted);
   font-size: 13px;
   white-space: nowrap;
@@ -158,52 +171,83 @@ input[type='text']::placeholder {
   border: 2px solid rgba(255, 255, 255, 0.03);
 }
 
-.suggestions {
-  background: #1a1d29;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  padding: 8px;
-  margin-top: 10px;
-  max-height: 320px;
-  overflow: auto;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-.suggestions .suggestion {
+.search-form {
   display: flex;
-  gap: 16px;
+  gap: 8px;
   align-items: center;
-  padding: 10px;
-  border-radius: 8px;
-  cursor: pointer;
 }
 
-.suggestions .suggestion:hover {
-  background: rgba(255, 255, 255, 0.02);
-}
-
-.suggestions .suggestion img {
-  width: 56px;
-  height: 56px;
-  border-radius: 8px;
-  object-fit: cover;
-}
-
-.suggestions .suggestion .meta {
-  font-size: 14px;
-  min-width: 0;
+.search-field {
+  position: relative;
   flex: 1;
+  min-width: 0;
 }
 
-.suggestions .empty {
+/* 16px keeps iOS Safari from zooming in when the field gets focus */
+.search-field input[type='text'] {
+  font-size: 16px;
+  padding-right: 44px;
+}
+
+.search-field input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.search-spinner {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  border: 2px solid rgba(255, 255, 255, 0.15);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+/* The delay keeps fast answers from flashing a loading state */
+.search-spinner.active {
+  opacity: 1;
+  transition-delay: 0.15s;
+  animation: search-spin 0.7s linear infinite;
+}
+
+@keyframes search-spin {
+  to { transform: rotate(360deg); }
+}
+
+.search-results {
+  margin-top: 12px;
+  transition: opacity 0.15s;
+}
+
+.search-results.stale {
+  opacity: 0.5;
+  transition-delay: 0.15s;
+}
+
+.search-message {
+  margin: 12px 0;
+  padding: 24px 12px;
   color: var(--muted);
-  padding: 10px;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
-.suggestions .suggestion .openBtn {
-  margin-left: 8px;
-  padding: 8px 10px;
-  border-radius: 8px;
+.search-message button {
+  margin-left: 12px;
+}
+
+.search-pager {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
 }
 
 .tracks .track {
@@ -302,10 +346,6 @@ input[type='text']::placeholder {
   .album-list .album .cover {
     width: 56px;
     height: 56px;
-  }
-  .suggestions .suggestion img {
-    width: 48px;
-    height: 48px;
   }
   .vote-card {
     min-height: 120px;
@@ -631,7 +671,37 @@ button.ghost:not(:disabled):hover {
   transition: transform 0.15s, border-color 0.15s, background 0.15s;
 }
 
-.album-list .album:hover {
+.album-list .album-select {
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.album-list button.album:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.album-list .album.placeholder {
+  animation: result-pulse 1.4s ease-in-out infinite;
+}
+
+.album-list .placeholder-line {
+  display: block;
+  width: 45%;
+  height: 12px;
+  margin: 8px 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.album-list .placeholder-line.short {
+  width: 25%;
+}
+
+.album-list button.album:hover {
   transform: translateY(-2px);
   border-color: rgba(29, 185, 84, 0.35);
   background: rgba(255, 255, 255, 0.04);
@@ -1011,4 +1081,6 @@ button.ghost:not(:disabled):hover {
   .easter-glove.left,
   .easter-glove.right { animation: none; }
   .easter-confetti { display: none; }
+  .album-list .album.placeholder { animation: none; }
+  .album-list button.album:hover { transform: none; }
 }
