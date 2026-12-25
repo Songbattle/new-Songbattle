@@ -790,34 +790,8 @@ func albumTracksHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]interface{}{"items": mockTracks(id, 6)})
 		return
 	}
-	
-	token, err := getValidToken()
-	if err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "no valid token available"})
-		return
-	}
-	
-	apiURL := fmt.Sprintf("https://api.spotify.com/v1/albums/%s/tracks", id)
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, apiURL, nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
-	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	
-	// Check for rate limit or errors
-	if resp.StatusCode == 429 {
-		notifyDiscordRateLimit()
-	} else if resp.StatusCode >= 400 {
-		notifyDiscordError("/api/albums/tracks", resp.StatusCode, string(body))
-	}
-	
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(resp.StatusCode)
-	w.Write(body)
+
+	serveAlbumTracks(w, id)
 }
 
 // configHandler exposes small runtime config values (e.g. share link) from env
