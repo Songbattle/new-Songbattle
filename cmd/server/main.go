@@ -635,7 +635,7 @@ func adminCallbackHandler(w http.ResponseWriter, r *http.Request) {
 func searchHandler(w http.ResponseWriter, r *http.Request) {
 	// If client supplies a full `next` or `previous` URL (Spotify absolute URL), proxy it server-side
 	if nxt := r.URL.Query().Get("next"); nxt != "" {
-		if !isSpotifyAPIURL(nxt) {
+		if !isSpotifySearchURL(nxt) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid next url"})
 			return
 		}
@@ -657,7 +657,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if prev := r.URL.Query().Get("previous"); prev != "" {
-		if !isSpotifyAPIURL(prev) {
+		if !isSpotifySearchURL(prev) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid previous url"})
 			return
 		}
@@ -775,6 +775,12 @@ func albumTracksHandler(w http.ResponseWriter, r *http.Request) {
 	id = strings.Trim(id, "/")
 	if id == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing album id"})
+		return
+	}
+	// The ID becomes part of a Spotify URL requested with the server's token, so
+	// it must not contain anything that could point to another endpoint.
+	if !spotifyIDPattern.MatchString(id) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid album id"})
 		return
 	}
 	if metaOnly {
@@ -1118,9 +1124,17 @@ func proxySpotify(w http.ResponseWriter, apiURL, label string) {
 	w.Write(body)
 }
 
-// isSpotifyAPIURL reports whether raw is an https URL on api.spotify.com. The
-// search handler forwards the server's Spotify token to next/previous URLs, so
-// anything else would leak the token to an arbitrary host.
+// isSpotifySearchURL reports whether raw is a Spotify search URL. Clients may
+// only page through search results: any other endpoint, such as /v1/me, would
+// expose data of the Spotify account behind the server's token.
+func isSpotifySearchURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && isSpotifyAPIURL(raw) && u.EscapedPath() == "/v1/search"
+}
+
+// isSpotifyAPIURL reports whether raw is an https URL on api.spotify.com.
+// Requests to it carry the server's Spotify token, so anything else would leak
+// the token to an arbitrary host.
 func isSpotifyAPIURL(raw string) bool {
 	u, err := url.Parse(raw)
 	if err != nil {
