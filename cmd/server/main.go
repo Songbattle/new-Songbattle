@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -152,6 +153,9 @@ var (
 	tokenMu sync.RWMutex
 	// refreshMu serializes refresh requests so concurrent callers don't race.
 	refreshMu sync.Mutex
+	// refreshFailureNotified is set once the admin was warned about a failing
+	// token refresh, and cleared by setToken.
+	refreshFailureNotified atomic.Bool
 )
 
 // tokenStillValid reports whether the current access token has not expired yet.
@@ -176,6 +180,7 @@ func setToken(access, refresh string, expiry time.Time) {
 		globalRefreshToken = refresh
 	}
 	globalTokenExpiry = expiry
+	refreshFailureNotified.Store(false)
 }
 
 // TokenData represents the structure for persisting tokens
@@ -349,8 +354,11 @@ func refreshGlobalToken() error {
 	
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode >= 400 {
-		// Token refresh failed - notify Discord
-		notifyDiscordTokenExpired()
+		// The background routine retries every minute, so only warn once until
+		// a token works again.
+		if refreshFailureNotified.CompareAndSwap(false, true) {
+			notifyDiscordTokenExpired()
+		}
 		return fmt.Errorf("token refresh failed: %s", string(body))
 	}
 	
