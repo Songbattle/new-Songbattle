@@ -91,8 +91,8 @@ func main() {
 	http.HandleFunc("/api/albums/", cors(albumTracksHandler))
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
 
-	// serve result images
-	http.Handle("/results/", http.StripPrefix("/results/", http.FileServer(http.Dir("./web/results"))))
+	// serve result images (single files only, no listing)
+	http.Handle("/results/", resultsHandler("./web/results"))
 
 	// share pages with link preview tags for result images
 	http.HandleFunc("/s/", sharePageHandler)
