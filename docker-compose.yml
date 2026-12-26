@@ -6,7 +6,8 @@ services:
     image: ghcr.io/t0biii/songbattle:latest
     container_name: songbattle
     ports:
-      - "8080:8080"
+      # Only reachable from the host itself; public traffic comes in through cloudflared
+      - "127.0.0.1:8080:8080"
     environment:
       # Required: Your Spotify App credentials
       - SPOTIFY_CLIENT_ID=${SPOTIFY_CLIENT_ID}
@@ -41,6 +42,17 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: songbattle-cloudflared
+    command: tunnel --no-autoupdate run
+    environment:
+      # Required: token of the tunnel, from the Cloudflare dashboard
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env, see README.md}
+    depends_on:
+      - songbattle
+    restart: unless-stopped
 
 volumes:
   songbattle-results:
