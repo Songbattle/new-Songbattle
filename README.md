@@ -1,2 +1,26 @@
 # new-Songbattle
 
+
+## Deployment behind Cloudflare Tunnel
+
+`docker-compose.yml` runs the app together with `cloudflared`, which connects
+out to Cloudflare. The server needs no open inbound port for the site; port 8080 is only
+bound to `127.0.0.1` for local access.
+
+1. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to **Networking → Tunnels** and create a tunnel.
+2. Copy only the token from the install command shown there (the long value after `--token`)
+   and add it to `.env` on the server, together with the public URL:
+
+   ```bash
+   TUNNEL_TOKEN=...
+   PUBLIC_URL=https://yourdomain.com
+   ```
+
+   Never commit the token: anyone who has it can run the tunnel.
+3. Start everything with `docker compose up -d`. The tunnel should show as **Healthy** in the dashboard.
+4. In the tunnel, under **Routes**, add a **Published application** with your hostname and the
+   service URL `http://songbattle:8080` (the Compose service name, not `localhost`).
+   If a DNS record for the hostname already exists, replace it with the tunnel's.
+
+If the tunnel does not connect, check `docker compose logs cloudflared`.
+For the other variables, see [AUTHENTICATION.md](AUTHENTICATION.md).
