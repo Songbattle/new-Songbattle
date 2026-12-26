@@ -3,7 +3,7 @@ function Privacy() {
     <div className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-date">Last updated: October 7, 2026</p>
+        <p className="privacy-date">Last updated: December 26, 2026</p>
         
         <section className="privacy-section">
           <h2>Data Collection</h2>
@@ -53,9 +53,10 @@ function Privacy() {
         <section className="privacy-section">
           <h2>Cookies</h2>
           <p>
-            Songbattle does not set its own tracking or login cookies, and we do
-            not use analytics or advertising. Third-party services such as Cloudflare
-            may set technical cookies (see below).
+            Songbattle does not set its own tracking cookies, and we do not use
+            advertising. Only the site operator's admin login uses its own cookie.
+            Third-party services such as Cloudflare and the Spotify player may set
+            cookies (see below).
           </p>
         </section>
 
@@ -80,11 +81,55 @@ function Privacy() {
         </section>
 
         <section className="privacy-section">
+          <h2>Spotify Player and Cover Images</h2>
+          <p>
+            Album covers are loaded directly from Spotify's servers, also in the
+            album list on the start page. When a battle starts, embedded Spotify
+            players for the songs are loaded from open.spotify.com. In both cases
+            your browser connects to Spotify, so Spotify receives your IP address
+            and technical data such as your browser type.
+          </p>
+          <p>
+            Spotify may also set cookies or use similar technologies through the
+            player, and may link its use to your Spotify account if you are logged
+            in there. We have no access to this data. Please refer to{' '}
+            <a
+              href="https://www.spotify.com/legal/privacy-policy/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="privacy-link"
+            >
+              Spotify's Privacy Policy
+            </a>{' '}
+            and{' '}
+            <a
+              href="https://www.spotify.com/legal/cookies-policy/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="privacy-link"
+            >
+              Cookie Policy
+            </a>{' '}
+            for more information.
+          </p>
+        </section>
+
+        <section className="privacy-section">
           <h2>Cloudflare</h2>
           <p>
-            This application may use Cloudflare's services for security, performance, 
-            and DDoS protection. Cloudflare may process your IP address and other 
-            technical data. Please refer to{' '}
+            This application uses Cloudflare's services for security, performance,
+            and DDoS protection. All requests to this site pass through Cloudflare,
+            which processes your IP address and other technical data. To tell bots
+            from real visitors, Cloudflare runs a script in your browser and sets the
+            cookie cf_clearance, which can be stored for up to one year.
+          </p>
+          <p>
+            We also use Cloudflare Web Analytics to see how often the site is visited
+            and how fast it loads. For this, a script from
+            static.cloudflareinsights.com may be loaded, which sends data such as the
+            page visited, the referring page, browser type, and loading times to
+            Cloudflare. According to Cloudflare, it does not use cookies or local
+            storage and does not track individual visitors. Please refer to{' '}
             <a 
               href="https://www.cloudflare.com/privacypolicy/" 
               target="_blank" 
