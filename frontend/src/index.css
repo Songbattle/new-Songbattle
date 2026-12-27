@@ -449,9 +449,21 @@ input[type='text']::placeholder {
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+/* Pages without the search: page and footer together fill the screen, so the
+   footer is visible without scrolling when the content is short */
+.full-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.full-page .footer {
+  margin-top: 0;
+}
+
 /* Privacy Page */
 .privacy-page {
-  min-height: 100vh;
+  flex: 1;
   background: var(--bg);
   padding: 40px 20px;
 }
@@ -509,12 +521,6 @@ input[type='text']::placeholder {
   margin: 0 0 24px;
 }
 
-@media (max-width: 640px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 .stats-tile {
   background: rgba(255, 255, 255, 0.04);
   border-radius: 12px;
@@ -546,6 +552,46 @@ input[type='text']::placeholder {
   color: var(--muted);
   font-size: 14px;
   line-height: 1.6;
+}
+
+/* Compact, so that page and footer fit on a laptop or phone screen */
+.stats-page {
+  padding: 20px;
+}
+
+.stats-page .privacy-container {
+  padding: 28px;
+}
+
+.stats-page .privacy-date {
+  margin-bottom: 20px;
+}
+
+.stats-page .stats-grid,
+.stats-page .stats-note {
+  margin: 0 0 16px;
+}
+
+.stats-page .privacy-back {
+  margin-top: 0;
+  padding-top: 16px;
+}
+
+@media (max-width: 640px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stats-tile:not(.stats-total) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+  }
+
+  .stats-tile:not(.stats-total) dd {
+    margin: 0;
+  }
 }
 
 .privacy-back {
@@ -776,7 +822,7 @@ button.ghost:not(:disabled):hover {
 
 /* --- Admin page --- */
 .admin-page {
-  min-height: 100vh;
+  flex: 1;
   padding: 40px 20px;
 }
 

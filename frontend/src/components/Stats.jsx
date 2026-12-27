@@ -26,7 +26,7 @@ function Stats() {
     })
 
   return (
-    <div className="privacy-page">
+    <div className="privacy-page stats-page">
       <div className="privacy-container">
         <h1>Statistics</h1>
         <p className="privacy-date">
