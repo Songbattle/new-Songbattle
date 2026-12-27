@@ -245,30 +245,30 @@ function App() {
   // Admin area (Discord login, Spotify token management)
   if (window.location.pathname === '/admin') {
     return (
-      <>
+      <div className="full-page">
         <Admin />
         <Footer />
-      </>
+      </div>
     )
   }
 
   // Public battle statistics
   if (window.location.pathname === '/stats') {
     return (
-      <>
+      <div className="full-page">
         <Stats />
         <Footer />
-      </>
+      </div>
     )
   }
 
   // Show privacy page
   if (showPrivacy) {
     return (
-      <>
+      <div className="full-page">
         <Privacy />
         <Footer />
-      </>
+      </div>
     )
   }
 
