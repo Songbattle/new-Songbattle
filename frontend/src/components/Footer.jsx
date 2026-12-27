@@ -26,6 +26,7 @@ function Footer() {
     <footer className="footer">
       <div className="footer-content">
         <div className="footer-links">
+          <a href="/stats" className="footer-link">Statistics</a>
           <a href="/privacy" className="footer-link">Privacy Policy</a>
         </div>
         <div className="footer-version">

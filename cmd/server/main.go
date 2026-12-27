@@ -62,6 +62,13 @@ func main() {
 		}
 	}
 
+	// Load the battle counts
+	loadedStats, err := loadBattleStats(statsFilePath, time.Now())
+	if err != nil {
+		log.Printf("Warning: could not load battle stats, new counts won't be saved: %v", err)
+	}
+	stats = loadedStats
+
 	// Start background token refresh routine
 	startTokenRefreshRoutine()
 
@@ -91,6 +98,7 @@ func main() {
 	http.HandleFunc("/api/search", cors(searchHandler))
 	http.HandleFunc("/api/albums/", cors(albumTracksHandler))
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
+	http.HandleFunc("/api/stats", cors(statsHandler))
 
 	// serve result images (single files only, no listing)
 	http.Handle("/results/", resultsHandler("./web/results"))
@@ -883,6 +891,9 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
+
+	// The frontend requests the image once, when a battle is finished.
+	recordBattle()
 
 	resultsDir := "./web/results"
 	if err := os.MkdirAll(resultsDir, 0755); err != nil {

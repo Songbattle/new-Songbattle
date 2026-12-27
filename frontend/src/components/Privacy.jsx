@@ -3,7 +3,7 @@ function Privacy() {
     <div className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-date">Last updated: December 26, 2026</p>
+        <p className="privacy-date">Last updated: December 27, 2026</p>
         
         <section className="privacy-section">
           <h2>Data Collection</h2>
@@ -47,6 +47,17 @@ function Privacy() {
             of items, and link is sent to a private Discord channel used by the site
             operator for monitoring. Please do not enter personal information as a
             title.
+          </p>
+        </section>
+
+        <section className="privacy-section">
+          <h2>Statistics</h2>
+          <p>
+            We count how many battles are finished: a total, one number per hour for
+            the last 24 hours, and one number per day for the last 30 days. These
+            counts contain no IP addresses, albums, votes, or other information about
+            you. They are shown on our{' '}
+            <a href="/stats" className="privacy-link">statistics page</a>.
           </p>
         </section>
 

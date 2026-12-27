@@ -502,6 +502,52 @@ input[type='text']::placeholder {
   text-decoration: underline;
 }
 
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 0 0 24px;
+}
+
+@media (max-width: 640px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.stats-tile {
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.stats-total {
+  grid-column: 1 / -1;
+}
+
+.stats-tile dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.stats-tile dd {
+  margin: 4px 0 0;
+  font-size: 28px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.stats-total dd {
+  font-size: 48px;
+  color: var(--accent);
+}
+
+.stats-note {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
 .privacy-back {
   margin-top: 40px;
   padding-top: 24px;
