@@ -10,6 +10,7 @@ import Footer from './components/Footer'
 import Hero from './components/Hero'
 import Privacy from './components/Privacy'
 import Admin from './components/Admin'
+import Stats from './components/Stats'
 
 // Efficient merge-sort based voting - only necessary comparisons
 function generateVotingPairs(tracks) {
@@ -246,6 +247,16 @@ function App() {
     return (
       <>
         <Admin />
+        <Footer />
+      </>
+    )
+  }
+
+  // Public battle statistics
+  if (window.location.pathname === '/stats') {
+    return (
+      <>
+        <Stats />
         <Footer />
       </>
     )
