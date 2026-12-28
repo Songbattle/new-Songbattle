@@ -50,6 +50,10 @@ var (
 	riFontBold  *opentype.Font
 	riFaceCache = map[string]font.Face{}
 	riFaceMu    sync.Mutex
+
+	// riDrawMu is held while drawing: the cached font faces are not safe for
+	// concurrent use, and two images drawn at once could crash.
+	riDrawMu sync.Mutex
 )
 
 func riLoadFonts() {
@@ -88,6 +92,22 @@ func riFace(weight string, size float64) font.Face {
 // cover may be nil when the album art could not be fetched.
 // artist is optional and shown below the title.
 func renderResultImage(title, artist string, items []resultItem, cover image.Image, shareURL string) *image.RGBA {
+	return renderResultRows(title, artist, items, len(items), cover, shareURL)
+}
+
+// previewRows is how many ranked tracks reach into the link preview.
+const previewRows = 2
+
+// renderResultPreview draws the link preview: the top of the result image. Only
+// the visible rows are drawn, so long albums cost no more than short ones.
+func renderResultPreview(title, artist string, items []resultItem, cover image.Image, shareURL string) image.Image {
+	return ogPreview(renderResultRows(title, artist, items, previewRows, cover, shareURL))
+}
+
+// renderResultRows draws the result image with only the first maxRows tracks.
+func renderResultRows(title, artist string, items []resultItem, maxRows int, cover image.Image, shareURL string) *image.RGBA {
+	riDrawMu.Lock()
+	defer riDrawMu.Unlock()
 	riLoadFonts()
 
 	// Row layout gets more compact for long albums so the image stays shareable.
@@ -105,6 +125,9 @@ func renderResultImage(title, artist string, items []resultItem, cover image.Ima
 		maxTitleLines = 2
 	}
 	titleLines := riWrap(titleFace, title, textW, maxTitleLines)
+
+	total := len(items)
+	items = items[:min(maxRows, total)]
 
 	headerH := riPad + riCoverSize + 56
 	listH := 0
@@ -180,8 +203,8 @@ func renderResultImage(title, artist string, items []resultItem, cover image.Ima
 		ty += 4
 	}
 	ty += 16 + 26
-	meta := fmt.Sprintf("%d tracks ranked", len(items))
-	if len(items) == 1 {
+	meta := fmt.Sprintf("%d tracks ranked", total)
+	if total == 1 {
 		meta = "1 track ranked"
 	}
 	riDrawText(img, metaFace, meta, textX, ty, riMuted)

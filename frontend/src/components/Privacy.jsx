@@ -3,7 +3,7 @@ function Privacy() {
     <div className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-date">Last updated: December 27, 2026</p>
+        <p className="privacy-date">Last updated: December 28, 2026</p>
         
         <section className="privacy-section">
           <h2>Data Collection</h2>
@@ -35,18 +35,23 @@ function Privacy() {
         </section>
 
         <section className="privacy-section">
-          <h2>Generated Images</h2>
+          <h2>Shared Rankings and Images</h2>
           <p>
-            When you generate a results image, the image (including the title and
-            the ranked items) is stored on our server for up to 30 days so you can
-            share and access it. After that, it is automatically deleted. The image
-            link is hard to guess but publicly accessible to anyone who has it.
+            When you finish a battle, you get a link to your ranking. The link itself
+            contains the album and the order of its songs, so we do not store your
+            ranking or its image on our server. Both are created again whenever
+            someone opens the link. Anyone who has the link can see the ranking, and
+            links do not expire. Cloudflare may keep a temporary copy of the image
+            for up to one day.
           </p>
           <p>
-            When an image is generated, a notification containing its title, number
-            of items, and link is sent to a private Discord channel used by the site
-            operator for monitoring. Please do not enter personal information as a
-            title.
+            Images created before this change are still stored on our server and are
+            automatically deleted 30 days after they were created.
+          </p>
+          <p>
+            When a battle is finished, a notification containing the album title,
+            number of songs, and link is sent to a private Discord channel used by
+            the site operator for monitoring.
           </p>
         </section>
 
