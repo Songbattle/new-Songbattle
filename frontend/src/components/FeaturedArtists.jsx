@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getJSON } from './Admin'
+import ArtistInput from './ArtistInput'
 
 const LANGUAGES = ['ar', 'cs', 'da', 'de', 'el', 'en', 'es', 'fi', 'fr', 'he', 'hi', 'hu', 'id', 'it', 'ja', 'ko',
   'nl', 'no', 'pl', 'pt', 'ro', 'ru', 'sv', 'th', 'tr', 'uk', 'vi', 'zh']
@@ -141,8 +142,8 @@ function FeaturedArtists() {
             ))}
           </ul>
           <form className="featured-add" onSubmit={add}>
-            <input
-              type="text"
+            <ArtistInput
+              onSelect={setName}
               placeholder="Add artist..."
               aria-label="Artist name"
               value={name}

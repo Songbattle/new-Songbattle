@@ -1005,27 +1005,65 @@ button.ghost:not(:disabled):hover {
   font-size: 14px;
 }
 
-.admin-images {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 16px;
+.artist-input {
+  position: relative;
+  flex: 1 1 200px;
 }
 
-.admin-image {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-decoration: none;
-  font-size: 12px;
-}
-
-.admin-image img {
+.artist-input input[type='text'] {
   width: 100%;
-  aspect-ratio: 3 / 4;
-  object-fit: cover;
-  object-position: top;
+}
+
+.artist-suggestions {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1b2228;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.artist-suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.artist-suggestions li:hover,
+.artist-suggestions li[aria-selected='true'] {
+  background: rgba(29, 185, 84, 0.18);
+}
+
+.artist-suggestions img,
+.artist-no-image {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.artist-no-image {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.artist-message {
+  padding: 12px 14px;
+  color: var(--muted);
 }
 
 /* Result image shown in place of the text ranking */

@@ -5,8 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -211,35 +209,6 @@ func TestIsSpotifyAPIURL(t *testing.T) {
 		if isSpotifyAPIURL(u) {
 			t.Errorf("%s should be rejected", u)
 		}
-	}
-}
-
-func TestListRecentImages(t *testing.T) {
-	dir := t.TempDir()
-	base := time.Now().Add(-time.Hour)
-	for i := 0; i < 12; i++ {
-		p := filepath.Join(dir, "img"+string(rune('a'+i))+".png")
-		if err := os.WriteFile(p, []byte("x"), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		mt := base.Add(time.Duration(i) * time.Minute)
-		os.Chtimes(p, mt, mt)
-	}
-	os.WriteFile(filepath.Join(dir, "notes.txt"), []byte("x"), 0o644)
-
-	imgs, err := listRecentImages(dir, 10)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(imgs) != 10 {
-		t.Fatalf("got %d images, want 10", len(imgs))
-	}
-	if imgs[0].Name != "imgl.png" || imgs[0].URL != "/results/imgl.png" {
-		t.Fatalf("newest image not first: %+v", imgs[0])
-	}
-
-	if imgs, err := listRecentImages(filepath.Join(dir, "missing"), 10); err != nil || len(imgs) != 0 {
-		t.Fatalf("missing dir: %v %v", imgs, err)
 	}
 }
 

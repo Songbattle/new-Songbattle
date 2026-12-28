@@ -95,11 +95,10 @@ After signing in with an allowlisted Discord account, the admin page shows:
   shown to visitors whose browser uses that language (at least one of them per selection, if there is room).
   Artists with a season (summer, Halloween, Christmas) are only shown at that time of the year and get up to two
   places then. An optional album name limits the suggestions to matching albums
-- the 10 most recently generated result images
 
 Admin endpoints: `GET /auth/discord/login`, `GET /auth/discord/callback`, `POST /auth/logout`,
 `GET /api/admin/me`, `GET /api/admin/status`, `POST /api/admin/refresh-token`,
-`GET`/`POST /api/admin/featured`.
+`GET`/`POST /api/admin/featured`, `GET /api/admin/artists`.
 
 ## How It Works
 
