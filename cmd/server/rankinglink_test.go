@@ -106,6 +106,11 @@ func TestRankingLinkStoresNothing(t *testing.T) {
 	if page.Code != http.StatusOK {
 		t.Fatalf("page: status %d", page.Code)
 	}
+	for _, path := range []string{links.Page, links.Page + ".jpg", links.URL} {
+		if got := getRanking(path).Header().Get("X-Robots-Tag"); got != "noindex" {
+			t.Errorf("%s: X-Robots-Tag = %q, want noindex", path, got)
+		}
+	}
 	html := page.Body.String()
 	for _, want := range []string{
 		`<meta property="og:image" content="http://example.com` + links.Page + `.jpg">`,

@@ -146,6 +146,9 @@ func decodeRanking(src *rankingSource, code string) ([]resultItem, error) {
 
 // rankingLinkHandler serves /r/{albumID}/{code}[.jpg|.png].
 func rankingLinkHandler(w http.ResponseWriter, r *http.Request) {
+	// Keep rankings out of search results. Don't block /r/ in robots.txt instead:
+	// crawlers would never see this header, and link previews could lose the image.
+	w.Header().Set("X-Robots-Tag", "noindex")
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
