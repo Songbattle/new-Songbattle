@@ -47,7 +47,7 @@ function SearchPanel({ onSelectAlbum, user, tokenStatus, showIntro, loginInfo })
           position: 'relative',
         }}
       >
-        <SearchColumn onSelect={onSelectAlbum} disabled={tokenStatus === false} defaultQuery="Taylor Swift" defaultLimit={5} />
+        <SearchColumn onSelect={onSelectAlbum} disabled={tokenStatus === false} />
       </div>
       {tokenStatus === false && (
         <div style={{ marginTop: '12px', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', textAlign: 'center', color: 'var(--muted)' }}>

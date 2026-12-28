@@ -7,6 +7,7 @@ package main
 //   - reconnect Spotify (GET /login -> /admin-callback),
 //   - refresh the Spotify access token on demand,
 //   - see when the token expires,
+//   - edit the featured artists on the start page,
 //   - see the 10 most recently generated result images.
 //
 // Required environment variables:
@@ -115,6 +116,7 @@ func registerAdminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/admin/me", adminMeHandler)
 	mux.HandleFunc("/api/admin/status", requireAdmin(adminStatusHandler))
 	mux.HandleFunc("/api/admin/refresh-token", requireAdmin(adminRefreshTokenHandler))
+	mux.HandleFunc("/api/admin/featured", requireAdmin(adminFeaturedHandler))
 	// Spotify (re)connect is admin-only now.
 	mux.HandleFunc("/login", requireAdminPage(adminLoginHandler))
 	mux.HandleFunc("/admin-callback", requireAdminPage(adminCallbackHandler))
