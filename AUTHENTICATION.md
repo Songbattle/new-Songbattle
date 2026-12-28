@@ -94,7 +94,9 @@ After signing in with an allowlisted Discord account, the admin page shows:
   expiry is unknown; `/login` then redirects back with `error=token_valid`)
 - **Featured artists**: the artists suggested on the start page (stored in `data/featured_artists.json`).
   The selection changes every hour. Pinned artists are always included, and artists with a language are only
-  shown to visitors whose browser uses that language (at least one of them per selection, if there is room)
+  shown to visitors whose browser uses that language (at least one of them per selection, if there is room).
+  Artists with a season (summer, Halloween, Christmas) are only shown at that time of the year and get up to two
+  places then. An optional album name limits the suggestions to matching albums
 
 Admin endpoints: `GET /auth/discord/login`, `GET /auth/discord/callback`, `POST /auth/logout`,
 `GET /api/admin/me`, `GET /api/admin/status`, `POST /api/admin/refresh-token`,
