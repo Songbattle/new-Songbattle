@@ -196,19 +196,6 @@ function Admin() {
             </section>
 
             <FeaturedArtists />
-
-            <section className="admin-section">
-              <h2>Last {status?.images?.length || 0} generated images</h2>
-              {status?.images?.length === 0 && <p className="muted">No images generated yet.</p>}
-              <div className="admin-images">
-                {status?.images?.map((img) => (
-                  <a key={img.name} href={img.url} target="_blank" rel="noreferrer" className="admin-image">
-                    <img src={img.url} alt={img.name} loading="lazy" />
-                    <span className="muted">{new Date(img.createdAt).toLocaleString()}</span>
-                  </a>
-                ))}
-              </div>
-            </section>
           </>
         )}
       </div>

@@ -1066,29 +1066,6 @@ button.ghost:not(:disabled):hover {
   color: var(--muted);
 }
 
-.admin-images {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 16px;
-}
-
-.admin-image {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-decoration: none;
-  font-size: 12px;
-}
-
-.admin-image img {
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  object-fit: cover;
-  object-position: top;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
-}
-
 /* Result image shown in place of the text ranking */
 .result-image-wrap {
   position: relative;
