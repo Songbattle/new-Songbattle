@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import SpotifyPlayer from './SpotifyPlayer'
 
 const CONFETTI = ['🎉', '👑', '✨', '🏆', '🎶', '⭐']
 
@@ -46,17 +47,7 @@ export function LoneChampion({ track }) {
         <div className="easter-step first">1<small>this song</small></div>
         <div className="easter-step third">3<small>also nobody</small></div>
       </div>
-      {track.id && (
-        <iframe
-          title={track.name}
-          src={`https://open.spotify.com/embed/track/${track.id}?utm_source=generator&theme=0`}
-          width="100%"
-          height="80"
-          allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-          loading="lazy"
-          style={{ marginTop: '12px', borderRadius: '8px', border: 0 }}
-        ></iframe>
-      )}
+      {track.id && <SpotifyPlayer track={track} />}
     </div>
   )
 }
