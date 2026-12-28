@@ -86,8 +86,9 @@ After signing in with an allowlisted Discord account, the admin page shows:
   Spotify doesn't return this date, so the server stores the connect time (`authorized_at` in
   `data/spotify_token.json`). For a token connected before this was tracked the date shows as unknown
   until you reconnect once. A Discord webhook warning is sent 14 and 3 days before expiry.
-- **Album banner**: highlights one album at the top of the start page for 30 days (stored in `data/banner.json`,
-  set with `POST`/`DELETE /api/admin/banner`)
+- **Album banners**: highlights up to three albums at the top of the start page for 30 days each, optionally
+  different ones per browser language (stored in `data/banner.json`,
+  `GET`/`POST`/`PATCH`/`DELETE /api/admin/banner`)
 - **Refresh token now**: refreshes the access token with the stored refresh token
 - **Reconnect Spotify account**: runs the Spotify OAuth flow again and replaces the token
   (locked while the current token still works, unless the refresh token expires within 14 days or its

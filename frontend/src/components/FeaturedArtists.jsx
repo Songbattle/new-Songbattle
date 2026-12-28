@@ -1,10 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getJSON } from './Admin'
 import ArtistInput from './ArtistInput'
-
-const LANGUAGES = ['ar', 'cs', 'da', 'de', 'el', 'en', 'es', 'fi', 'fr', 'he', 'hi', 'hu', 'id', 'it', 'ja', 'ko',
-  'nl', 'no', 'pl', 'pt', 'ro', 'ru', 'sv', 'th', 'tr', 'uk', 'vi', 'zh']
-const languageNames = new Intl.DisplayNames(['en'], { type: 'language' })
+import LanguageSelect from './LanguageSelect'
 
 const SEASONS = {
   christmas: 'Christmas (Dec 1–26)',
@@ -18,18 +15,6 @@ function SeasonSelect({ value, onChange, disabled, label }) {
       <option value="">All year</option>
       {Object.entries(SEASONS).map(([season, text]) => (
         <option key={season} value={season}>{text}</option>
-      ))}
-    </select>
-  )
-}
-
-function LanguageSelect({ value, onChange, disabled, label }) {
-  const codes = !value || LANGUAGES.includes(value) ? LANGUAGES : [...LANGUAGES, value]
-  return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} disabled={disabled} aria-label={label}>
-      <option value="">Everyone</option>
-      {codes.map((code) => (
-        <option key={code} value={code}>{languageNames.of(code)}</option>
       ))}
     </select>
   )
