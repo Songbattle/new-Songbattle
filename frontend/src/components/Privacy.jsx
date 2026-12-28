@@ -20,7 +20,10 @@ function Privacy() {
             All music data is retrieved through a single server-side connection
             operated by the site owner. Your own accounts are never accessed. Search
             terms and album links you enter are sent through our server
-            to fetch the matching music data. The album suggestions on the start page
+            to fetch the matching music data. To send fewer requests to Spotify, the
+            server keeps search results for about one hour and album data for about
+            six hours in memory, without any information about who asked for them.
+            The album suggestions on the start page
             can depend on the language your browser asks for; we do not store it.
           </p>
         </section>

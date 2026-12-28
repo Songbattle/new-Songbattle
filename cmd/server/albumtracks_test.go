@@ -21,7 +21,16 @@ func stubSpotify(t *testing.T, handler func(*http.Request) (int, string)) {
 	t.Helper()
 	oldTransport, oldID, oldSecret, oldHook := http.DefaultTransport, spotifyClientID, spotifyClientSecret, discordWebhookURL
 	access, refresh, expiry := tokenSnapshot()
+	clearCaches := func() {
+		albumSearchCache.clear()
+		albumCache.clear()
+		sourceCacheMu.Lock()
+		clear(sourceCache)
+		sourceCacheMu.Unlock()
+	}
+	clearCaches()
 	t.Cleanup(func() {
+		clearCaches()
 		http.DefaultTransport = oldTransport
 		spotifyClientID, spotifyClientSecret, discordWebhookURL = oldID, oldSecret, oldHook
 		tokenMu.Lock()
@@ -41,7 +50,8 @@ func stubSpotify(t *testing.T, handler func(*http.Request) (int, string)) {
 	})
 }
 
-// albumPage mimics Spotify's paging: 20 tracks by default, 50 at most.
+// albumPage mimics Spotify: an album with its first tracks, or a page of the
+// tracks alone. Pages have 20 tracks by default, 50 at most.
 func albumPage(r *http.Request, total int) string {
 	q := r.URL.Query()
 	limit, offset := 20, 0
@@ -57,9 +67,13 @@ func albumPage(r *http.Request, total int) string {
 	}
 	var next interface{}
 	if offset+limit < total {
-		next = fmt.Sprintf("https://api.spotify.com%s?offset=%d&limit=%d", r.URL.Path, offset+limit, limit)
+		next = fmt.Sprintf("https://api.spotify.com/v1/albums/abc/tracks?offset=%d&limit=%d", offset+limit, limit)
 	}
-	b, _ := json.Marshal(map[string]interface{}{"items": items, "next": next, "total": total})
+	page := map[string]interface{}{"items": items, "next": next, "total": total}
+	if !strings.HasSuffix(r.URL.Path, "/tracks") {
+		page = map[string]interface{}{"id": "abc", "name": "Album", "tracks": page}
+	}
+	b, _ := json.Marshal(page)
 	return string(b)
 }
 
