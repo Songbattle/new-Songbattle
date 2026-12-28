@@ -3,7 +3,7 @@ function Privacy() {
     <div className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-date">Last updated: December 27, 2026</p>
+        <p className="privacy-date">Last updated: December 28, 2026</p>
         
         <section className="privacy-section">
           <h2>Data Collection</h2>
@@ -20,7 +20,8 @@ function Privacy() {
             All music data is retrieved through a single server-side connection
             operated by the site owner. Your own accounts are never accessed. Search
             terms and album links you enter are sent through our server
-            to fetch the matching music data.
+            to fetch the matching music data. The album suggestions on the start page
+            can depend on the language your browser asks for; we do not store it.
           </p>
         </section>
 

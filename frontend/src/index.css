@@ -944,6 +944,42 @@ button.ghost:not(:disabled):hover {
   background: rgba(248, 113, 113, 0.15);
 }
 
+.featured-list {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+}
+
+.featured-list li,
+.featured-add {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0;
+}
+
+.featured-list li {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.featured-name,
+.featured-add input[type='text'] {
+  flex: 1 1 200px;
+  width: auto;
+  overflow-wrap: anywhere;
+}
+
+.featured-list select,
+.featured-add select {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1b2228;
+  color: var(--white);
+  font-size: 14px;
+}
+
 .admin-images {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
