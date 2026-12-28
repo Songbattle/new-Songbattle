@@ -1,28 +1,34 @@
 import { useEffect, useState } from 'react'
 import api from '../utils/api'
 
-// Album highlighted by the admin; opens its battle directly
+// Albums highlighted by the admin; each opens its battle directly
 function AlbumBanner({ onSelect }) {
-  const [banner, setBanner] = useState(null)
+  const [banners, setBanners] = useState([])
 
   useEffect(() => {
-    api('/api/banner').then((res) => setBanner(res.banner || null))
+    api('/api/banner').then((res) => setBanners(res.banners || []))
   }, [])
 
-  if (!banner) return null
-  const images = banner.cover ? [{ url: banner.cover }] : []
-  const album = { id: banner.id, name: banner.name, artists: [{ name: banner.artist }], images, type: 'album' }
+  const select = (banner) => {
+    const images = banner.cover ? [{ url: banner.cover }] : []
+    onSelect({ id: banner.id, name: banner.name, artists: [{ name: banner.artist }], images, type: 'album' })
+  }
 
+  if (banners.length === 0) return null
   return (
-    <button type="button" className="album-banner" onClick={() => onSelect(album)}>
-      {banner.cover && <img src={banner.cover} alt="" />}
-      <span className="album-banner-text">
-        <span className="album-banner-label">{banner.label}</span>
-        <strong>{banner.name}</strong>
-        <span className="muted">{banner.artist}</span>
-      </span>
-      <span className="album-banner-action">Battle now →</span>
-    </button>
+    <div className="album-banners">
+      {banners.map((banner) => (
+        <button key={banner.id} type="button" className="album-banner" onClick={() => select(banner)}>
+          {banner.cover && <img src={banner.cover} alt="" />}
+          <span className="album-banner-text">
+            <span className="album-banner-label">{banner.label}</span>
+            <strong>{banner.name}</strong>
+            <span className="muted">{banner.artist}</span>
+          </span>
+          <span className="album-banner-action">Battle now →</span>
+        </button>
+      ))}
+    </div>
   )
 }
 
