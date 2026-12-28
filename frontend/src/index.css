@@ -1176,3 +1176,60 @@ button.ghost:not(:disabled):hover {
   .album-list .album.placeholder { animation: none; }
   .album-list button.album:hover { transform: none; }
 }
+
+/* Battle of the day */
+.daily {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.daily-cover {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.daily-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.daily-label {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.daily-album {
+  display: block;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.daily-info {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.daily-start {
+  flex: none;
+}
+
+@media (max-width: 560px) {
+  .daily {
+    flex-wrap: wrap;
+  }
+  .daily-cover {
+    width: 80px;
+    height: 80px;
+  }
+  .daily-start {
+    width: 100%;
+  }
+}

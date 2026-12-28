@@ -99,6 +99,7 @@ func main() {
 	http.HandleFunc("/api/albums/", cors(albumTracksHandler))
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
 	http.HandleFunc("/api/stats", cors(statsHandler))
+	http.HandleFunc("/api/daily", cors(dailyHandler))
 
 	// serve result images (single files only, no listing)
 	http.Handle("/results/", resultsHandler("./web/results"))
