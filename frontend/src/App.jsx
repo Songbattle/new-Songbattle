@@ -9,6 +9,7 @@ import Sidebar from './components/Sidebar'
 import Footer from './components/Footer'
 import Hero from './components/Hero'
 import AlbumBanner from './components/AlbumBanner'
+import DailyBattle from './components/DailyBattle'
 import Privacy from './components/Privacy'
 import Admin from './components/Admin'
 import Stats from './components/Stats'
@@ -282,6 +283,7 @@ function App() {
           <div>
             {!currentAlbum && <Hero />}
             {!currentAlbum && tokenStatus !== false && <AlbumBanner onSelect={handleSelectAlbum} />}
+            {!currentAlbum && tokenStatus !== false && <DailyBattle onSelectAlbum={handleSelectAlbum} />}
             {!currentAlbum && <SearchPanel onSelectAlbum={handleSelectAlbum} tokenStatus={tokenStatus} showIntro={!currentAlbum} loginInfo={loginInfo} />}
 
             {currentAlbum && (

@@ -69,6 +69,13 @@ func main() {
 	}
 	banner = loadedBanner
 
+	// Load whether the battle of the day is on
+	loadedDaily, err := loadDailySwitch(dailyFilePath)
+	if err != nil {
+		log.Printf("Warning: could not load the battle of the day setting: %v", err)
+	}
+	dailySetting = loadedDaily
+
 	// Load the battle counts
 	loadedStats, err := loadBattleStats(statsFilePath, time.Now())
 	if err != nil {
@@ -116,6 +123,7 @@ func main() {
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
 	http.HandleFunc("/api/stats", cors(statsHandler))
 	http.HandleFunc("/api/banner", cors(bannerHandler))
+	http.HandleFunc("/api/daily", cors(dailyHandler))
 
 	// serve result images (single files only, no listing)
 	http.Handle("/results/", resultsHandler("./web/results"))

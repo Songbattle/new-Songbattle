@@ -1,4 +1,5 @@
 import BannerSettings from './BannerSettings'
+import DailySettings from './DailySettings'
 import { useEffect, useState, useCallback } from 'react'
 import FeaturedArtists from './FeaturedArtists'
 
@@ -134,6 +135,8 @@ function Admin() {
             </section>
 
             <BannerSettings />
+
+            <DailySettings />
 
             <section className="admin-section">
               <h2>Spotify token</h2>
