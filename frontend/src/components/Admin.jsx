@@ -104,7 +104,7 @@ function Admin() {
   const token = status?.token
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       <div className="admin-container">
         <div className="admin-header">
           <h1>Admin</h1>
@@ -205,7 +205,7 @@ function Admin() {
           </>
         )}
       </div>
-    </div>
+    </main>
   )
 }
 

@@ -1,6 +1,6 @@
 function Privacy() {
   return (
-    <div className="privacy-page">
+    <main className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
         <p className="privacy-date">Last updated: December 28, 2026</p>
@@ -181,7 +181,7 @@ function Privacy() {
           <a href="/" className="ghost">Back to Home</a>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

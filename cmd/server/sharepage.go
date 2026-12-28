@@ -101,14 +101,17 @@ var sharePageTmpl = template.Must(template.New("share").Parse(`<!doctype html>
 <meta name="twitter:image" content="{{.ImageURL}}">
 <link rel="icon" href="/favicon.ico">
 <style>
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 16px;box-sizing:border-box;background:linear-gradient(#1a1030,#0b0716);color:#eee;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{margin:0;background:linear-gradient(#1a1030,#0b0716);color:#eee;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 16px;box-sizing:border-box}
 img{max-width:min(540px,100%);height:auto;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 a.btn{display:inline-block;padding:12px 22px;border-radius:999px;background:#1db954;color:#000;font-weight:700;text-decoration:none}
 </style>
 </head>
 <body>
+<main>
 <img src="{{.FullImageURL}}" alt="{{.PageTitle}}">
 <a class="btn" href="{{.AppURL}}">Rank it yourself on Songbattle</a>
+</main>
 </body>
 </html>`))
 
