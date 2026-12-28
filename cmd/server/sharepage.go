@@ -155,6 +155,7 @@ li:first-child b{color:#f7c948}
 
 // sharePageHandler serves /s/{id}.
 func sharePageHandler(w http.ResponseWriter, r *http.Request) {
+	setNoIndex(w)
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return

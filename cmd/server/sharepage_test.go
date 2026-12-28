@@ -43,6 +43,9 @@ func TestSharePage(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("status %d", rec.Code)
 	}
+	if got := rec.Header().Get("X-Robots-Tag"); got != "noindex" {
+		t.Errorf("X-Robots-Tag = %q, want noindex", got)
+	}
 	for _, want := range []string{
 		`<meta property="og:image" content="https://songbattle.example/results/abc_1234_og.jpg">`,
 		`<meta name="twitter:card" content="summary_large_image">`,

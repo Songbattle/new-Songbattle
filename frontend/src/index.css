@@ -290,6 +290,31 @@ input[type='text']::placeholder {
   min-width: 140px;
 }
 
+.player {
+  margin-top: 8px;
+  border: 0;
+  border-radius: 8px;
+}
+
+.player-consent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 80px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.player-consent a {
+  color: inherit;
+}
+
 .vote-card h3 {
   margin: 0 0 8px;
 }
@@ -944,27 +969,101 @@ button.ghost:not(:disabled):hover {
   background: rgba(248, 113, 113, 0.15);
 }
 
-.admin-images {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 16px;
+.featured-list {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
 }
 
-.admin-image {
+.featured-list li,
+.featured-add {
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  text-decoration: none;
-  font-size: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 0;
 }
 
-.admin-image img {
+.featured-list li {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.featured-name,
+.featured-add input[type='text'] {
+  flex: 1 1 200px;
+  width: auto;
+  overflow-wrap: anywhere;
+}
+
+.featured-list select,
+.featured-add select {
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1b2228;
+  color: var(--white);
+  font-size: 14px;
+}
+
+.artist-input {
+  position: relative;
+  flex: 1 1 200px;
+}
+
+.artist-input input[type='text'] {
   width: 100%;
-  aspect-ratio: 3 / 4;
-  object-fit: cover;
-  object-position: top;
+}
+
+.artist-suggestions {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1b2228;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+.artist-suggestions li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.artist-suggestions li:hover,
+.artist-suggestions li[aria-selected='true'] {
+  background: rgba(29, 185, 84, 0.18);
+}
+
+.artist-suggestions img,
+.artist-no-image {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.artist-no-image {
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.artist-message {
+  padding: 12px 14px;
+  color: var(--muted);
 }
 
 /* Result image shown in place of the text ranking */
