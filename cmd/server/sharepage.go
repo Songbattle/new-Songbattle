@@ -114,6 +114,7 @@ a.btn{display:inline-block;padding:12px 22px;border-radius:999px;background:#1db
 
 // sharePageHandler serves /s/{id}.
 func sharePageHandler(w http.ResponseWriter, r *http.Request) {
+	setNoIndex(w)
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
