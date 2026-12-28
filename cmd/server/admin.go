@@ -7,8 +7,7 @@ package main
 //   - reconnect Spotify (GET /login -> /admin-callback),
 //   - refresh the Spotify access token on demand,
 //   - see when the token expires,
-//   - edit the featured artists on the start page,
-//   - see the 10 most recently generated result images.
+//   - edit the featured artists on the start page.
 //
 // Required environment variables:
 //   DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET  Discord application credentials
@@ -32,8 +31,6 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 )
@@ -44,7 +41,6 @@ const (
 	spotifyStateCookie   = "sb_spotify_state"
 	adminSessionLifetime = 12 * time.Hour
 	oauthStateLifetime   = 10 * time.Minute
-	recentImagesLimit    = 10
 )
 
 var (
@@ -56,7 +52,6 @@ var (
 
 	// Overridable in tests.
 	discordAPIBase = "https://discord.com/api"
-	resultsDirPath = "./web/results"
 
 	httpClient = &http.Client{Timeout: 15 * time.Second}
 )
@@ -441,44 +436,6 @@ func adminMeHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, resp)
 }
 
-type recentImage struct {
-	Name      string    `json:"name"`
-	URL       string    `json:"url"`
-	CreatedAt time.Time `json:"createdAt"`
-	Size      int64     `json:"size"`
-}
-
-func listRecentImages(dir string, limit int) ([]recentImage, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		if os.IsNotExist(err) {
-			return []recentImage{}, nil
-		}
-		return nil, err
-	}
-	images := []recentImage{}
-	for _, e := range entries {
-		if e.IsDir() || !strings.EqualFold(filepath.Ext(e.Name()), ".png") {
-			continue
-		}
-		info, err := e.Info()
-		if err != nil {
-			continue
-		}
-		images = append(images, recentImage{
-			Name:      e.Name(),
-			URL:       "/results/" + url.PathEscape(e.Name()),
-			CreatedAt: info.ModTime(),
-			Size:      info.Size(),
-		})
-	}
-	sort.Slice(images, func(i, j int) bool { return images[i].CreatedAt.After(images[j].CreatedAt) })
-	if len(images) > limit {
-		images = images[:limit]
-	}
-	return images, nil
-}
-
 func tokenStatusPayload() map[string]interface{} {
 	access, refresh, expiry := tokenSnapshot()
 	resp := map[string]interface{}{
@@ -499,14 +456,8 @@ func tokenStatusPayload() map[string]interface{} {
 }
 
 func adminStatusHandler(w http.ResponseWriter, r *http.Request) {
-	images, err := listRecentImages(resultsDirPath, recentImagesLimit)
-	if err != nil {
-		log.Printf("admin status: cannot list images: %v", err)
-		images = []recentImage{}
-	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{
-		"token":  tokenStatusPayload(),
-		"images": images,
+		"token": tokenStatusPayload(),
 	})
 }
 

@@ -93,7 +93,6 @@ After signing in with an allowlisted Discord account, the admin page shows:
 - **Featured artists**: the artists suggested on the start page (stored in `data/featured_artists.json`).
   The selection changes every hour. Pinned artists are always included, and artists with a language are only
   shown to visitors whose browser uses that language (at least one of them per selection, if there is room)
-- the 10 most recently generated result images
 
 Admin endpoints: `GET /auth/discord/login`, `GET /auth/discord/callback`, `POST /auth/logout`,
 `GET /api/admin/me`, `GET /api/admin/status`, `POST /api/admin/refresh-token`,
