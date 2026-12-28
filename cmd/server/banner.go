@@ -28,6 +28,7 @@ const (
 var (
 	errTooManyBanners = errors.New("too many banners")
 	errBannerNotFound = errors.New("banner not found")
+	errBannerExists   = errors.New("banner exists")
 )
 
 // albumBanner highlights an album at the top of the start page. Admins choose
@@ -129,29 +130,28 @@ func (s *bannerStore) add(now time.Time, b albumBanner) ([]albumBanner, error) {
 			banners[i] = b
 			return banners, nil
 		}
-		count := 0
-		for _, other := range banners {
-			if other.Language == b.Language {
-				count++
-			}
-		}
-		if count >= bannerMaxAlbums {
-			return nil, errTooManyBanners
-		}
-		banners = slices.Insert(banners, 0, b)
-		slices.SortStableFunc(banners, func(x, y albumBanner) int { return strings.Compare(x.Language, y.Language) })
-		return banners, nil
+		return insertBanner(banners, b)
 	})
 }
 
-func (s *bannerStore) setLabel(now time.Time, id, language, label string) ([]albumBanner, error) {
+// edit changes the text and language of a banner, but not when it expires. In
+// a new language it is put above the others.
+func (s *bannerStore) edit(now time.Time, id, language, newLabel, newLanguage string) ([]albumBanner, error) {
 	return s.update(now, func(banners []albumBanner) ([]albumBanner, error) {
 		i := findBanner(banners, id, language)
 		if i < 0 {
 			return nil, errBannerNotFound
 		}
-		banners[i].Label = label
-		return banners, nil
+		banners[i].Label = newLabel
+		if newLanguage == language {
+			return banners, nil
+		}
+		if findBanner(banners, id, newLanguage) >= 0 {
+			return nil, errBannerExists
+		}
+		b := banners[i]
+		b.Language = newLanguage
+		return insertBanner(slices.Delete(banners, i, i+1), b)
 	})
 }
 
@@ -162,6 +162,22 @@ func (s *bannerStore) remove(now time.Time, id, language string) ([]albumBanner,
 		}
 		return banners, nil
 	})
+}
+
+// insertBanner puts b above the others of its language.
+func insertBanner(banners []albumBanner, b albumBanner) ([]albumBanner, error) {
+	count := 0
+	for _, other := range banners {
+		if other.Language == b.Language {
+			count++
+		}
+	}
+	if count >= bannerMaxAlbums {
+		return nil, errTooManyBanners
+	}
+	banners = slices.Insert(banners, 0, b)
+	slices.SortStableFunc(banners, func(x, y albumBanner) int { return strings.Compare(x.Language, y.Language) })
+	return banners, nil
 }
 
 func findBanner(banners []albumBanner, id, language string) int {
@@ -205,7 +221,7 @@ func bannerHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 // adminBannerHandler lists all banners (GET), adds one (POST), changes the text
-// of one (PATCH) or removes one (DELETE). Album ID and language identify a banner.
+// and language of one (PATCH) or removes one (DELETE). Album ID and language identify a banner.
 func adminBannerHandler(w http.ResponseWriter, r *http.Request) {
 	fail := func(status int, message string) {
 		writeJSON(w, status, map[string]string{"error": message})
@@ -223,6 +239,8 @@ func adminBannerHandler(w http.ResponseWriter, r *http.Request) {
 		ID       string `json:"id"`
 		Language string `json:"language"`
 		Label    string `json:"label"`
+		// Only for PATCH; missing: keep the language
+		NewLanguage *string `json:"newLanguage"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&req); err != nil {
 		fail(http.StatusBadRequest, "Invalid request.")
@@ -237,15 +255,20 @@ func adminBannerHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	newLanguage := req.Language
+	if req.NewLanguage != nil {
+		newLanguage = *req.NewLanguage
+	}
+	if r.Method != http.MethodDelete && newLanguage != "" && !languagePattern.MatchString(newLanguage) {
+		fail(http.StatusBadRequest, "Invalid language.")
+		return
+	}
+
 	now := time.Now()
 	var banners []albumBanner
 	var err error
 	switch r.Method {
 	case http.MethodPost:
-		if req.Language != "" && !languagePattern.MatchString(req.Language) {
-			fail(http.StatusBadRequest, "Invalid language.")
-			return
-		}
 		src, srcErr := loadRankingSource(req.ID)
 		if errors.Is(srcErr, errSourceNotFound) || !spotifyIDPattern.MatchString(req.ID) {
 			fail(http.StatusBadRequest, "This album was not found on Spotify.")
@@ -265,17 +288,19 @@ func adminBannerHandler(w http.ResponseWriter, r *http.Request) {
 			Name:     src.Title,
 			Artist:   src.Artist,
 			Cover:    src.CoverURL,
-			Language: req.Language,
+			Language: newLanguage,
 			Expires:  now.Add(bannerLifetime).UTC().Truncate(time.Second),
 		})
 	case http.MethodPatch:
-		banners, err = banner.setLabel(now, req.ID, req.Language, label)
+		banners, err = banner.edit(now, req.ID, req.Language, label, newLanguage)
 	case http.MethodDelete:
 		banners, err = banner.remove(now, req.ID, req.Language)
 	}
 	switch {
 	case errors.Is(err, errTooManyBanners):
 		fail(http.StatusBadRequest, fmt.Sprintf("At most %d albums per language are possible. Remove one first.", bannerMaxAlbums))
+	case errors.Is(err, errBannerExists):
+		fail(http.StatusBadRequest, "This album is already shown for that language.")
 	case errors.Is(err, errBannerNotFound):
 		fail(http.StatusNotFound, "This banner is not shown anymore.")
 	case err != nil:

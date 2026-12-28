@@ -89,6 +89,21 @@ func TestAlbumBanner(t *testing.T) {
 		t.Errorf("change text of a missing banner: %d", code)
 	}
 
+	if code := send(http.MethodPatch, `{"id":"bannerAlbum","label":"x","newLanguage":"german"}`, true); code != http.StatusBadRequest {
+		t.Errorf("invalid new language: %d", code)
+	}
+	for _, body := range []string{
+		`{"id":"bannerAlbum","label":"Neu","newLanguage":"de"}`,
+		`{"id":"bannerAlbum","label":"Neu","language":"de","newLanguage":""}`,
+	} {
+		if code := send(http.MethodPatch, body, true); code != http.StatusOK {
+			t.Errorf("%s: %d", body, code)
+		}
+	}
+	if got := public(); got != strings.Replace(want, "New album", "Neu", 1) {
+		t.Errorf("after changing the language twice: %s", got)
+	}
+
 	if code := send(http.MethodDelete, `{"id":"bannerAlbum"}`, true); code != http.StatusOK || public() != `{"banners":[]}` {
 		t.Errorf("remove: %d, %s", code, public())
 	}
@@ -148,8 +163,23 @@ func TestBannerPerLanguage(t *testing.T) {
 	check(now, map[string]string{"de": "de3 de2 de1"})
 	check(now.Add(2*time.Hour), map[string]string{"de": "de1"})
 
+	// Changing the language keeps the expiry; full languages and duplicates are refused
+	if _, err := s.edit(now, "fr1", "fr", "x", "de"); err != errTooManyBanners {
+		t.Errorf("move to a full language: %v", err)
+	}
+	if _, err := s.edit(now, "de2", "de", "x", "fr"); err != nil {
+		t.Fatal(err)
+	}
+	check(now, map[string]string{"de": "de3 de1", "fr": "de2 fr1"})
+	check(now.Add(time.Hour), map[string]string{"fr": "de2"})
+	add("de2", "de", 2*time.Hour)
+	if _, err := s.edit(now, "de2", "fr", "x", "de"); err != errBannerExists {
+		t.Errorf("move an album to a language that has it: %v", err)
+	}
+	check(now, map[string]string{"de": "de2 de3 de1", "fr": "de2 fr1"})
+
 	if _, err := s.remove(now, "old", ""); err != nil {
 		t.Fatal(err)
 	}
-	check(now, map[string]string{"de": "de3 de2 de1", "fr": "fr1", "en": ""})
+	check(now, map[string]string{"de": "de2 de3 de1", "fr": "de2 fr1", "en": ""})
 }
