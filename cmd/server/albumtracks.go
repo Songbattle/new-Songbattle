@@ -3,67 +3,66 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"fmt"
-	"io"
+	"errors"
 	"net/http"
 	"time"
 )
 
 // serveAlbumTracks writes all tracks of an album as {"items": [...], "total": n}.
-// Spotify returns at most 50 tracks per page (20 by default), so it follows the
-// next links. If any page fails, the whole request fails: a partial track list
-// would silently leave songs out of the battle.
+// The first page comes with the album itself, which is also what the result
+// image and shared links need, so they share the cached response. Longer albums
+// have next links. If any page fails, the whole request fails: a partial track
+// list would silently leave songs out of the battle.
 func serveAlbumTracks(w http.ResponseWriter, id string) {
-	token, err := getValidToken()
-	if err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "no valid token available"})
-		return
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 
+	type trackPage struct {
+		Items []json.RawMessage `json:"items"`
+		Next  string            `json:"next"`
+	}
 	items := []json.RawMessage{}
-	next := fmt.Sprintf("https://api.spotify.com/v1/albums/%s/tracks?limit=50", id)
+	next := spotifyAlbumURL(id)
 	for page := 0; next != "" && page < maxSourcePages; page++ {
 		if !isSpotifyAPIURL(next) {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "unexpected response from spotify"})
 			return
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, next, nil)
-		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		status, body, err := spotifyGet(ctx, next)
+		if errors.Is(err, errNoToken) {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 			return
 		}
-		req.Header.Set("Authorization", "Bearer "+token)
-		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
 			return
 		}
-		body, err := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
-		resp.Body.Close()
-		if err != nil {
-			writeJSON(w, http.StatusBadGateway, map[string]string{"error": err.Error()})
-			return
-		}
-
-		if resp.StatusCode >= 400 {
-			if resp.StatusCode == http.StatusTooManyRequests {
+		if status >= 400 {
+			if status == http.StatusTooManyRequests {
 				notifyDiscordRateLimit()
 			} else {
-				notifyDiscordError("/api/albums/tracks", resp.StatusCode, string(body))
+				notifyDiscordError("/api/albums/tracks", status, string(body))
 			}
 			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(resp.StatusCode)
+			w.WriteHeader(status)
 			_, _ = w.Write(body)
 			return
 		}
 
-		var p struct {
-			Items []json.RawMessage `json:"items"`
-			Next  string            `json:"next"`
+		var p trackPage
+		if page == 0 {
+			var album struct {
+				Tracks *trackPage `json:"tracks"`
+			}
+			if err = json.Unmarshal(body, &album); err == nil && album.Tracks == nil {
+				err = errors.New("album without tracks")
+			} else if err == nil {
+				p = *album.Tracks
+			}
+		} else {
+			err = json.Unmarshal(body, &p)
 		}
-		if err := json.Unmarshal(body, &p); err != nil {
+		if err != nil {
 			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "unexpected response from spotify"})
 			return
 		}

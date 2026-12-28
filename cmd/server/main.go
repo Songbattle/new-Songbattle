@@ -78,6 +78,7 @@ func main() {
 
 	// Start background token refresh routine
 	startTokenRefreshRoutine()
+	startSpotifyCacheSweeper()
 
 	// start results cleanup: remove files older than configured TTL every configured interval
 	resultsDir := "./web/results"
@@ -821,7 +822,7 @@ func albumTracksHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]interface{}{"id": id, "name": "Mock Album " + id, "images": []interface{}{}})
 			return
 		}
-		proxySpotify(w, fmt.Sprintf("https://api.spotify.com/v1/albums/%s", id), "/api/albums")
+		proxySpotify(w, spotifyAlbumURL(id), "/api/albums")
 		return
 	}
 	if spotifyClientID == "" || spotifyClientSecret == "" {
@@ -1135,27 +1136,22 @@ func spaHandler(w http.ResponseWriter, r *http.Request) {
 
 // proxySpotify forwards a GET to the Spotify API with the stored token.
 func proxySpotify(w http.ResponseWriter, apiURL, label string) {
-	token, err := getValidToken()
-	if err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "no valid token available"})
+	status, body, err := spotifyGet(context.Background(), apiURL)
+	if errors.Is(err, errNoToken) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 		return
 	}
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, apiURL, nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode == 429 {
+	if status == 429 {
 		notifyDiscordRateLimit()
-	} else if resp.StatusCode >= 400 {
-		notifyDiscordError(label, resp.StatusCode, string(body))
+	} else if status >= 400 {
+		notifyDiscordError(label, status, string(body))
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(resp.StatusCode)
+	w.WriteHeader(status)
 	w.Write(body)
 }
 
