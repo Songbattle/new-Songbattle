@@ -117,6 +117,7 @@ func registerAdminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/admin/status", requireAdmin(adminStatusHandler))
 	mux.HandleFunc("/api/admin/refresh-token", requireAdmin(adminRefreshTokenHandler))
 	mux.HandleFunc("/api/admin/featured", requireAdmin(adminFeaturedHandler))
+	mux.HandleFunc("/api/admin/artists", requireAdmin(adminArtistSearchHandler))
 	// Spotify (re)connect is admin-only now.
 	mux.HandleFunc("/login", requireAdminPage(adminLoginHandler))
 	mux.HandleFunc("/admin-callback", requireAdminPage(adminCallbackHandler))

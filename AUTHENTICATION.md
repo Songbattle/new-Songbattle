@@ -97,7 +97,7 @@ After signing in with an allowlisted Discord account, the admin page shows:
 
 Admin endpoints: `GET /auth/discord/login`, `GET /auth/discord/callback`, `POST /auth/logout`,
 `GET /api/admin/me`, `GET /api/admin/status`, `POST /api/admin/refresh-token`,
-`GET`/`POST /api/admin/featured`.
+`GET`/`POST /api/admin/featured`, `GET /api/admin/artists`.
 
 ## How It Works
 
