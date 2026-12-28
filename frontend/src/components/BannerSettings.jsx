@@ -26,9 +26,7 @@ function BannerRow({ banner, busy, onSave, onRemove }) {
       <span className="banner-row-text">
         <strong>{banner.name}</strong>
         <span className="muted">{banner.artist}</span>
-        <span className="muted">
-          {audience}, until {new Date(banner.expires).toLocaleDateString()}
-        </span>
+        <span className="muted">Until {new Date(banner.expires).toLocaleDateString()}</span>
       </span>
       <form className="banner-label-form" onSubmit={submit}>
         <input
@@ -42,6 +40,14 @@ function BannerRow({ banner, busy, onSave, onRemove }) {
         />
         <button type="submit" className="admin-button" disabled={busy || label === banner.label}>Save</button>
       </form>
+      <LanguageSelect
+        emptyLabel={OTHERS}
+        value={banner.language}
+        // Also saves text that was typed but not saved yet
+        onChange={(newLanguage) => onSave(label, newLanguage)}
+        disabled={busy}
+        label={`Show ${banner.name} to`}
+      />
       <button
         type="button"
         className="admin-button secondary"
@@ -115,8 +121,8 @@ function BannerSettings() {
     }
   }
 
-  const saveLabel = async ({ id, language }, text) => {
-    const next = await save('PATCH', { id, language, label: text })
+  const edit = async ({ id, language }, text, newLanguage = language) => {
+    const next = await save('PATCH', { id, language, label: text, newLanguage })
     return next?.find((b) => b.id === id && b.language === language)?.label
   }
 
@@ -139,7 +145,7 @@ function BannerSettings() {
           key={`${banner.language}/${banner.id}`}
           banner={banner}
           busy={busy}
-          onSave={(text) => saveLabel(banner, text)}
+          onSave={(...changes) => edit(banner, ...changes)}
           onRemove={() => save('DELETE', { id: banner.id, language: banner.language })}
         />
       ))}

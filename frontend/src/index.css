@@ -1089,6 +1089,7 @@ button.ghost:not(:disabled):hover {
 }
 
 .banner-form select,
+.banner-row select,
 .featured-list select,
 .featured-add select {
   padding: 9px 12px;
