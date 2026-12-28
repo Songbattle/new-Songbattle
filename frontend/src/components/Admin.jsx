@@ -1,3 +1,4 @@
+import BannerSettings from './BannerSettings'
 import { useEffect, useState, useCallback } from 'react'
 
 const ERROR_MESSAGES = {
@@ -130,6 +131,8 @@ function Admin() {
               <span>Signed in as <strong>{me.user?.username}</strong></span>
               <button className="admin-button secondary" onClick={logout}>Sign out</button>
             </section>
+
+            <BannerSettings />
 
             <section className="admin-section">
               <h2>Spotify token</h2>

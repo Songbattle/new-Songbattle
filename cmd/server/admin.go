@@ -6,6 +6,7 @@ package main
 // signed-in admin gets an HMAC-signed session cookie and can then
 //   - reconnect Spotify (GET /login -> /admin-callback),
 //   - refresh the Spotify access token on demand,
+//   - choose the album banner on the start page,
 //   - see when the token expires,
 //   - see the 10 most recently generated result images.
 //
@@ -113,6 +114,7 @@ func registerAdminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/auth/discord/callback", discordCallbackHandler)
 	mux.HandleFunc("/auth/logout", logoutHandler)
 	mux.HandleFunc("/api/admin/me", adminMeHandler)
+	mux.HandleFunc("/api/admin/banner", requireAdmin(adminBannerHandler))
 	mux.HandleFunc("/api/admin/status", requireAdmin(adminStatusHandler))
 	mux.HandleFunc("/api/admin/refresh-token", requireAdmin(adminRefreshTokenHandler))
 	// Spotify (re)connect is admin-only now.

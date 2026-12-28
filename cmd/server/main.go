@@ -62,6 +62,13 @@ func main() {
 		}
 	}
 
+	// Load the album banner for the start page
+	loadedBanner, err := loadBannerStore(bannerFilePath)
+	if err != nil {
+		log.Printf("Warning: could not load the album banner: %v", err)
+	}
+	banner = loadedBanner
+
 	// Load the battle counts
 	loadedStats, err := loadBattleStats(statsFilePath, time.Now())
 	if err != nil {
@@ -99,6 +106,7 @@ func main() {
 	http.HandleFunc("/api/albums/", cors(albumTracksHandler))
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
 	http.HandleFunc("/api/stats", cors(statsHandler))
+	http.HandleFunc("/api/banner", cors(bannerHandler))
 
 	// serve result images (single files only, no listing)
 	http.Handle("/results/", resultsHandler("./web/results"))
