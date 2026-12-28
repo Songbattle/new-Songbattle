@@ -21,12 +21,13 @@ import (
 
 // Featured artists are the album suggestions on the start page. Admins edit the
 // list on /admin. Every hour a new selection is shown: pinned artists always,
-// one artist matching the visitor's browser language if there is one, and
-// random others. The language is only used to answer the request, never stored.
+// up to two artists of the current season, one matching the visitor's browser
+// language, and random others. The language is only used to answer the request, never stored.
 
 const (
 	featuredFilePath   = "./data/featured_artists.json"
 	featuredCount      = 5
+	featuredSeasonal   = 2 // places for artists of the current season
 	featuredMaxArtists = 50
 	featuredMaxName    = 100
 
@@ -42,6 +43,34 @@ type featuredArtist struct {
 	// Language limits the artist to visitors with this browser language, as an
 	// ISO 639 code like "de". Empty: shown to everyone.
 	Language string `json:"language"`
+	// Season limits the artist to a time of the year, see featuredSeasons.
+	// Empty: all year.
+	Season string `json:"season"`
+	// Album limits the suggestions to albums with this text in their name.
+	// Empty: any album.
+	Album string `json:"album"`
+}
+
+// key identifies an entry: the same artist can be listed with different albums.
+func (a featuredArtist) key() string {
+	return strings.ToLower(a.Name + "\n" + a.Album)
+}
+
+// featuredSeasons maps a season to its first and last day (UTC) as month*100+day.
+var featuredSeasons = map[string][2]int{
+	"summer":    {601, 831},
+	"halloween": {1015, 1031},
+	"christmas": {1201, 1226},
+}
+
+func (a featuredArtist) inSeason(now time.Time) bool {
+	if a.Season == "" {
+		return true
+	}
+	days, ok := featuredSeasons[a.Season]
+	_, month, day := now.UTC().Date()
+	today := int(month)*100 + day
+	return ok && days[0] <= today && today <= days[1]
 }
 
 var defaultFeaturedArtists = []featuredArtist{
@@ -55,6 +84,13 @@ var defaultFeaturedArtists = []featuredArtist{
 	{Name: "ABBA"},
 	{Name: "Apache 207", Language: "de"},
 	{Name: "Peter Fox", Language: "de"},
+	{Name: "Mariah Carey", Album: "Merry Christmas", Season: "christmas"},
+	{Name: "Michael Bublé", Album: "Christmas", Season: "christmas"},
+	{Name: "Frank Sinatra", Album: "Christmas", Season: "christmas"},
+	{Name: "Michael Jackson", Album: "Thriller", Season: "halloween"},
+	{Name: "Rob Zombie", Album: "Hellbilly Deluxe", Season: "halloween"},
+	{Name: "The Beach Boys", Album: "Summer", Season: "summer"},
+	{Name: "Calvin Harris", Album: "Funk Wav Bounces", Season: "summer"},
 }
 
 var (
@@ -166,6 +202,7 @@ func cleanFeaturedArtists(in []featuredArtist) ([]featuredArtist, error) {
 	global := false
 	for _, a := range in {
 		a.Name = cleanSearchTerm(a.Name)
+		a.Album = cleanSearchTerm(a.Album)
 		a.Language = strings.ToLower(strings.TrimSpace(a.Language))
 		if a.Name == "" {
 			return nil, errors.New("The artist name is missing.")
@@ -173,19 +210,24 @@ func cleanFeaturedArtists(in []featuredArtist) ([]featuredArtist, error) {
 		if utf8.RuneCountInString(a.Name) > featuredMaxName {
 			return nil, errors.New("The artist name is too long.")
 		}
+		if utf8.RuneCountInString(a.Album) > featuredMaxName {
+			return nil, errors.New("The album name is too long.")
+		}
+		if _, ok := featuredSeasons[a.Season]; a.Season != "" && !ok {
+			return nil, errors.New("Invalid season.")
+		}
 		if a.Language != "" && !languagePattern.MatchString(a.Language) {
 			return nil, errors.New("Invalid language.")
 		}
-		key := strings.ToLower(a.Name)
-		if seen[key] {
+		if seen[a.key()] {
 			return nil, fmt.Errorf("%s is already in the list.", a.Name)
 		}
-		seen[key] = true
-		global = global || a.Language == ""
+		seen[a.key()] = true
+		global = global || a.Language == "" && a.Season == ""
 		out = append(out, a)
 	}
 	if !global {
-		return nil, errors.New("At least one artist must be shown to everyone.")
+		return nil, errors.New("At least one artist must be shown to everyone all year.")
 	}
 	return out, nil
 }
@@ -202,26 +244,30 @@ func browserLanguage(r *http.Request) string {
 // selectFeatured picks up to featuredCount artists for the hour of now and a language.
 func selectFeatured(artists []featuredArtist, now time.Time, language string) []featuredArtist {
 	rng := rand.New(rand.NewPCG(uint64(hourKey(now)), 0))
-	var pinned, local, global []featuredArtist
+	var pinned, seasonal, local, global []featuredArtist
 	for _, i := range rng.Perm(len(artists)) {
 		a := artists[i]
 		switch {
-		case a.Language != "" && a.Language != language:
+		case a.Language != "" && a.Language != language, !a.inSeason(now):
 		case a.Pinned:
 			pinned = append(pinned, a)
+		case a.Season != "":
+			seasonal = append(seasonal, a)
 		case a.Language != "":
 			local = append(local, a)
 		default:
 			global = append(global, a)
 		}
 	}
-	selected := pinned
+	n := min(len(seasonal), featuredSeasonal)
+	selected := append(pinned, seasonal[:n]...)
 	if len(local) > 0 {
 		selected = append(selected, local[0])
 		local = local[1:]
 	}
 	selected = append(selected, global...)
 	selected = append(selected, local...)
+	selected = append(selected, seasonal[n:]...)
 	if len(selected) > featuredCount {
 		selected = selected[:featuredCount]
 	}
@@ -237,7 +283,7 @@ func (f *featuredList) suggestions(now time.Time, language string) ([]featuredAl
 	// The same album order for the whole hour
 	for i, albums := range perArtist {
 		h := fnv.New64a()
-		h.Write([]byte(artists[i].Name))
+		h.Write([]byte(artists[i].key()))
 		rng := rand.New(rand.NewPCG(uint64(hour), h.Sum64()))
 		shuffled := make([]featuredAlbum, len(albums))
 		for to, from := range rng.Perm(len(albums)) {
@@ -283,13 +329,13 @@ func (f *featuredList) albumsOf(artists []featuredArtist, now time.Time) (perArt
 	entries := make([]cachedAlbums, len(artists))
 	var wg sync.WaitGroup
 	for i, a := range artists {
-		old := f.albums[a.Name]
+		old := f.albums[a.key()]
 		entries[i] = old
 		if now.Before(old.expires) {
 			continue
 		}
 		wg.Go(func() {
-			albums, err := fetchArtistAlbums(a.Name)
+			albums, err := fetchArtistAlbums(a)
 			switch {
 			case err == nil, errors.Is(err, errNoAlbums):
 				entries[i] = cachedAlbums{albums, err, now.Add(featuredAlbumsTTL)}
@@ -303,7 +349,7 @@ func (f *featuredList) albumsOf(artists []featuredArtist, now time.Time) (perArt
 	wg.Wait()
 
 	for i, a := range artists {
-		f.albums[a.Name] = entries[i]
+		f.albums[a.key()] = entries[i]
 		perArtist = append(perArtist, entries[i].albums)
 		if entries[i].err != nil {
 			err = entries[i].err
@@ -313,9 +359,9 @@ func (f *featuredList) albumsOf(artists []featuredArtist, now time.Time) (perArt
 }
 
 // fetchArtistAlbums searches Spotify for albums of an artist that can be battled.
-func fetchArtistAlbums(artist string) ([]featuredAlbum, error) {
+func fetchArtistAlbums(artist featuredArtist) ([]featuredAlbum, error) {
 	if spotifyClientID == "" || spotifyClientSecret == "" {
-		return mockArtistAlbums(artist), nil
+		return mockArtistAlbums(artist.Name), nil
 	}
 	token, err := getValidToken()
 	if err != nil {
@@ -324,7 +370,11 @@ func fetchArtistAlbums(artist string) ([]featuredAlbum, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), featuredTimeout)
 	defer cancel()
 	// 10 is Spotify's maximum for search in development mode
-	apiURL := "https://api.spotify.com/v1/search?type=album&limit=10&q=" + urlEncode(`artist:"`+artist+`"`)
+	query := `artist:"` + artist.Name + `"`
+	if artist.Album != "" {
+		query += ` album:"` + artist.Album + `"`
+	}
+	apiURL := "https://api.spotify.com/v1/search?type=album&limit=10&q=" + urlEncode(query)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
 	if err != nil {
 		return nil, err
@@ -349,9 +399,9 @@ func fetchArtistAlbums(artist string) ([]featuredAlbum, error) {
 	return pickArtistAlbums(body.Albums.Items, artist)
 }
 
-// pickArtistAlbums keeps albums that are really by the artist, and singles or
+// pickArtistAlbums keeps albums that really match the artist and album name, and singles or
 // EPs only if there is nothing else.
-func pickArtistAlbums(items []*featuredAlbum, artist string) ([]featuredAlbum, error) {
+func pickArtistAlbums(items []*featuredAlbum, artist featuredArtist) ([]featuredAlbum, error) {
 	var albums, others []featuredAlbum
 	for _, it := range items {
 		// A battle needs at least 2 tracks
@@ -360,9 +410,9 @@ func pickArtistAlbums(items []*featuredAlbum, artist string) ([]featuredAlbum, e
 		}
 		byArtist := false
 		for _, a := range it.Artists {
-			byArtist = byArtist || strings.EqualFold(a.Name, artist)
+			byArtist = byArtist || strings.EqualFold(a.Name, artist.Name)
 		}
-		if !byArtist {
+		if !byArtist || !strings.Contains(strings.ToLower(it.Name), strings.ToLower(artist.Album)) {
 			continue
 		}
 		if it.AlbumType == "album" {
@@ -450,13 +500,16 @@ func adminFeaturedHandler(w http.ResponseWriter, r *http.Request) {
 func (f *featuredList) unknownArtist(artists []featuredArtist) string {
 	known := map[string]bool{}
 	for _, a := range f.list() {
-		known[a.Name] = true
+		known[a.key()] = true
 	}
 	for _, a := range artists {
-		if known[a.Name] {
+		if known[a.key()] {
 			continue
 		}
 		if _, err := f.albumsOf([]featuredArtist{a}, time.Now()); errors.Is(err, errNoAlbums) {
+			if a.Album != "" {
+				return fmt.Sprintf("%s with “%s” in the name", a.Name, a.Album)
+			}
 			return a.Name
 		}
 	}
