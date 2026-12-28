@@ -1,5 +1,6 @@
 import BannerSettings from './BannerSettings'
 import { useEffect, useState, useCallback } from 'react'
+import FeaturedArtists from './FeaturedArtists'
 
 const ERROR_MESSAGES = {
   login_required: 'Please sign in with Discord first.',
@@ -13,7 +14,7 @@ const ERROR_MESSAGES = {
   token_valid: 'The current Spotify token still works, so reconnecting is locked.',
 }
 
-async function getJSON(path, options = {}) {
+export async function getJSON(path, options = {}) {
   const res = await fetch(path, { credentials: 'same-origin', ...options })
   let body = {}
   try {
@@ -196,6 +197,8 @@ function Admin() {
                 </>
               )}
             </section>
+
+            <FeaturedArtists />
 
             <section className="admin-section">
               <h2>Last {status?.images?.length || 0} generated images</h2>

@@ -92,10 +92,14 @@ After signing in with an allowlisted Discord account, the admin page shows:
 - **Reconnect Spotify account**: runs the Spotify OAuth flow again and replaces the token
   (locked while the current token still works, unless the refresh token expires within 14 days or its
   expiry is unknown; `/login` then redirects back with `error=token_valid`)
+- **Featured artists**: the artists suggested on the start page (stored in `data/featured_artists.json`).
+  The selection changes every hour. Pinned artists are always included, and artists with a language are only
+  shown to visitors whose browser uses that language (at least one of them per selection, if there is room)
 - the 10 most recently generated result images
 
 Admin endpoints: `GET /auth/discord/login`, `GET /auth/discord/callback`, `POST /auth/logout`,
-`GET /api/admin/me`, `GET /api/admin/status`, `POST /api/admin/refresh-token`.
+`GET /api/admin/me`, `GET /api/admin/status`, `POST /api/admin/refresh-token`,
+`GET`/`POST /api/admin/featured`.
 
 ## How It Works
 

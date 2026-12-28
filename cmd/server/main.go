@@ -76,6 +76,13 @@ func main() {
 	}
 	stats = loadedStats
 
+	// Load the featured artists for the start page
+	loadedFeatured, err := loadFeaturedList(featuredFilePath)
+	if err != nil {
+		log.Printf("Warning: could not load featured artists, using the default list: %v", err)
+	}
+	featured = loadedFeatured
+
 	// Start background token refresh routine
 	startTokenRefreshRoutine()
 
@@ -103,6 +110,7 @@ func main() {
 	http.HandleFunc("/api/generate-image", cors(generateImageHandler))
 	http.HandleFunc("/api/version", cors(versionHandler))
 	http.HandleFunc("/api/search", cors(searchHandler))
+	http.HandleFunc("/api/featured", cors(featuredHandler))
 	http.HandleFunc("/api/albums/", cors(albumTracksHandler))
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
 	http.HandleFunc("/api/stats", cors(statsHandler))
