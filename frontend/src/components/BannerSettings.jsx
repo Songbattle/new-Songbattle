@@ -1,17 +1,27 @@
 import { useEffect, useState } from 'react'
 import api from '../utils/api'
+import { getJSON } from './Admin'
+import LanguageSelect, { languageNames } from './LanguageSelect'
+
+const OTHERS = 'All other languages'
 
 // Lets the admin choose the album highlighted on the start page
 function BannerSettings() {
-  const [banner, setBanner] = useState(null)
+  const [banners, setBanners] = useState(null)
   const [query, setQuery] = useState('')
   const [label, setLabel] = useState('')
+  const [language, setLanguage] = useState('')
   const [results, setResults] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    api('/api/banner').then((res) => setBanner(res.banner || null))
+    getJSON('/api/admin/banner')
+      .then((res) => {
+        if (res.ok) setBanners(res.body.banners)
+        else setError('The banners could not be loaded.')
+      })
+      .catch(() => setError('The banners could not be loaded.'))
   }, [])
 
   const search = async (e) => {
@@ -24,18 +34,17 @@ function BannerSettings() {
     else setError('Search failed.')
   }
 
-  const save = async (options) => {
+  const save = async (options, params = '') => {
     setBusy(true)
     setError('')
     try {
-      const res = await fetch('/api/admin/banner', { credentials: 'same-origin', ...options })
-      const body = await res.json()
+      const res = await getJSON(`/api/admin/banner${params}`, options)
       if (res.ok) {
-        setBanner(body.banner)
+        setBanners(res.body.banners)
         setResults(null)
         setQuery('')
       } else {
-        setError(body.error || 'The banner could not be saved.')
+        setError(res.body.error || 'The banner could not be saved.')
       }
     } catch {
       setError('The banner could not be saved.')
@@ -47,7 +56,7 @@ function BannerSettings() {
     save({
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: album.id, label }),
+      body: JSON.stringify({ id: album.id, label, language }),
     })
 
   return (
@@ -55,29 +64,33 @@ function BannerSettings() {
       <h2>Album banner</h2>
       <p className="muted">
         Highlights one album at the top of the start page, for example a new release. It disappears after 30 days.
+        Each browser language can have its own banner; all others see the one for all other languages.
       </p>
       {error && <div className="admin-notice warning" role="alert">{error}</div>}
-      {banner ? (
-        <div className="banner-row">
+      {banners?.length === 0 && <p>No banner is shown.</p>}
+      {banners?.map((banner) => (
+        <div key={banner.language} className="banner-row">
           {banner.cover && <img src={banner.cover} alt="" />}
           <span className="banner-row-text">
             <span className="muted">{banner.label}</span>
             <strong>{banner.name}</strong>
             <span className="muted">{banner.artist}</span>
-            <span className="muted">Shown until {new Date(banner.expires).toLocaleDateString()}</span>
+            <span className="muted">
+              {banner.language ? languageNames.of(banner.language) : OTHERS}, until{' '}
+              {new Date(banner.expires).toLocaleDateString()}
+            </span>
           </span>
           <button
             type="button"
             className="admin-button secondary"
-            onClick={() => save({ method: 'DELETE' })}
+            aria-label={`Remove banner for ${banner.language ? languageNames.of(banner.language) : OTHERS}`}
+            onClick={() => save({ method: 'DELETE' }, `?language=${encodeURIComponent(banner.language)}`)}
             disabled={busy}
           >
-            Remove banner
+            Remove
           </button>
         </div>
-      ) : (
-        <p>No banner is shown.</p>
-      )}
+      ))}
       <form className="banner-form" onSubmit={search}>
         <input
           type="text"
@@ -96,6 +109,13 @@ function BannerSettings() {
           onChange={(e) => setQuery(e.target.value)}
           autoComplete="off"
         />
+        <LanguageSelect
+          emptyLabel={OTHERS}
+          value={language}
+          onChange={setLanguage}
+          disabled={busy}
+          label="Show the banner to"
+        />
         <button type="submit" className="admin-button" disabled={busy || !query.trim()}>Search</button>
       </form>
       {results?.length === 0 && <p className="muted">No albums found.</p>}
@@ -107,7 +127,7 @@ function BannerSettings() {
             <span className="muted">{album.artists?.map((a) => a.name).join(', ')}</span>
           </span>
           <button type="button" className="admin-button" onClick={() => choose(album)} disabled={busy}>
-            Show as banner
+            {banners?.some((b) => b.language === language) ? 'Replace banner' : 'Show as banner'}
           </button>
         </div>
       ))}

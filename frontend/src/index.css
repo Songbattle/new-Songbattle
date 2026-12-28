@@ -1076,6 +1076,7 @@ button.ghost:not(:disabled):hover {
   overflow-wrap: anywhere;
 }
 
+.banner-form select,
 .featured-list select,
 .featured-add select {
   padding: 9px 12px;

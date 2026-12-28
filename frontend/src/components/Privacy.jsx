@@ -23,7 +23,7 @@ function Privacy() {
             to fetch the matching music data. To send fewer requests to Spotify, the
             server keeps search results for about one hour and album data for about
             six hours in memory, without any information about who asked for them.
-            The album suggestions on the start page
+            The album suggestions and the highlighted album on the start page
             can depend on the language your browser asks for; we do not store it.
           </p>
         </section>
