@@ -13,7 +13,7 @@ import (
 )
 
 // The battle of the day suggests the same album to every visitor. Which album
-// it is follows from the date and dailyAlbums alone, so nothing is saved: the
+// it is follows from the date and dailyAlbums alone, so it isn't saved: the
 // answer from Spotify is only kept in memory until the day is over.
 
 const (
@@ -178,8 +178,14 @@ func mockDailyAlbum(day int) *dailyAlbum {
 	return a
 }
 
-// dailyHandler returns the album of the day and when the next one starts.
+// dailyHandler returns the album of the day and when the next one starts. The
+// album is null while the battle of the day is turned off.
 func dailyHandler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if !dailySetting.enabled() {
+		writeJSON(w, http.StatusOK, map[string]interface{}{"album": nil})
+		return
+	}
 	now := time.Now()
 	album, err := dailyBattle.get(now)
 	if err != nil {

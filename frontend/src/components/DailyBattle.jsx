@@ -7,7 +7,6 @@ const MIN_RELOAD_MS = 60 * 1000
 // The same album for every visitor, changes once a day
 function DailyBattle({ onSelectAlbum }) {
   const [daily, setDaily] = useState(null)
-  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     let timer
@@ -15,8 +14,9 @@ function DailyBattle({ onSelectAlbum }) {
     const load = async () => {
       const res = await api('/api/daily')
       if (unmounted) return
+      // Turned off by the admin, or Spotify can't be reached
       if (!res.album?.id) {
-        setFailed(true)
+        setDaily(null)
         return
       }
       setDaily(res)
@@ -31,30 +31,21 @@ function DailyBattle({ onSelectAlbum }) {
     }
   }, [])
 
-  // The search below works without it, so no error message
-  if (failed) return null
+  if (!daily) return null
 
-  const album = daily?.album
-  const nextTime =
-    daily && new Date(daily.next).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+  const { album } = daily
+  const nextTime = new Date(daily.next).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
   return (
-    <section className="card daily" aria-labelledby="daily-title" aria-busy={!album}>
-      {album ? <img className="daily-cover" src={coverUrl(album)} alt="" /> : <span className="daily-cover" />}
+    <section className="card daily" aria-labelledby="daily-title">
+      <img className="daily-cover" src={coverUrl(album)} alt="" />
       <div className="daily-text">
         <h3 id="daily-title" className="daily-label">Battle of the day</h3>
-        <strong className="daily-album">{album ? album.name : '\u00a0'}</strong>
-        <span className="daily-info">{album ? album.artists.map((a) => a.name).join(', ') : '\u00a0'}</span>
-        <span className="daily-info">
-          {album ? `Same album for everyone. Next one at ${nextTime}.` : '\u00a0'}
-        </span>
+        <strong className="daily-album">{album.name}</strong>
+        <span className="daily-info">{album.artists.map((a) => a.name).join(', ')}</span>
+        <span className="daily-info">Same album for everyone. Next one at {nextTime}.</span>
       </div>
-      <button
-        type="button"
-        className="daily-start"
-        onClick={() => onSelectAlbum({ ...album, type: 'album' })}
-        disabled={!album}
-      >
+      <button type="button" className="daily-start" onClick={() => onSelectAlbum({ ...album, type: 'album' })}>
         Start battle
       </button>
     </section>

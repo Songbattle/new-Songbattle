@@ -111,6 +111,7 @@ func registerAdminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/auth/logout", logoutHandler)
 	mux.HandleFunc("/api/admin/me", adminMeHandler)
 	mux.HandleFunc("/api/admin/banner", requireAdmin(adminBannerHandler))
+	mux.HandleFunc("/api/admin/daily", requireAdmin(adminDailyHandler))
 	mux.HandleFunc("/api/admin/status", requireAdmin(adminStatusHandler))
 	mux.HandleFunc("/api/admin/refresh-token", requireAdmin(adminRefreshTokenHandler))
 	mux.HandleFunc("/api/admin/featured", requireAdmin(adminFeaturedHandler))

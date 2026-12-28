@@ -89,6 +89,8 @@ After signing in with an allowlisted Discord account, the admin page shows:
 - **Album banners**: highlights up to three albums at the top of the start page for 30 days each, optionally
   different ones per browser language (stored in `data/banner.json`,
   `GET`/`POST`/`PATCH`/`DELETE /api/admin/banner`)
+- **Battle of the day**: turns the daily album suggestion on the start page on or off (on by default; stored in
+  `data/daily.json`, `GET`/`PUT /api/admin/daily`)
 - **Refresh token now**: refreshes the access token with the stored refresh token
 - **Reconnect Spotify account**: runs the Spotify OAuth flow again and replaces the token
   (locked while the current token still works, unless the refresh token expires within 14 days or its

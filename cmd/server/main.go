@@ -69,6 +69,13 @@ func main() {
 	}
 	banner = loadedBanner
 
+	// Load whether the battle of the day is on
+	loadedDaily, err := loadDailySwitch(dailyFilePath)
+	if err != nil {
+		log.Printf("Warning: could not load the battle of the day setting: %v", err)
+	}
+	dailySetting = loadedDaily
+
 	// Load the battle counts
 	loadedStats, err := loadBattleStats(statsFilePath, time.Now())
 	if err != nil {
