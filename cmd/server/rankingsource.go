@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -123,7 +122,7 @@ func fetchAlbumSource(id string) (*rankingSource, error) {
 			Next  string         `json:"next"`
 		} `json:"tracks"`
 	}
-	if err := spotifyGetJSON("https://api.spotify.com/v1/albums/"+id, "/api/generate-image (album)", &album); err != nil {
+	if err := spotifyGetJSON(spotifyAlbumURL(id), "/api/generate-image (album)", &album); err != nil {
 		return nil, err
 	}
 
@@ -169,29 +168,21 @@ func fetchAlbumSource(id string) (*rankingSource, error) {
 // spotifyGetJSON GETs a Spotify API URL with the server token and decodes the
 // JSON response into v.
 func spotifyGetJSON(apiURL, label string, v interface{}) error {
-	token, err := getValidToken()
-	if err != nil {
-		return fmt.Errorf("no valid token available")
-	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, apiURL, nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := http.DefaultClient.Do(req)
+	status, body, err := spotifyGet(ctx, apiURL)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, 10<<20))
 	switch {
-	case resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusBadRequest:
+	case status == http.StatusNotFound || status == http.StatusBadRequest:
 		return errSourceNotFound
-	case resp.StatusCode == http.StatusTooManyRequests:
+	case status == http.StatusTooManyRequests:
 		notifyDiscordRateLimit()
 		return fmt.Errorf("spotify rate limit")
-	case resp.StatusCode >= 400:
-		notifyDiscordError(label, resp.StatusCode, string(body))
-		return fmt.Errorf("spotify returned %d", resp.StatusCode)
+	case status >= 400:
+		notifyDiscordError(label, status, string(body))
+		return fmt.Errorf("spotify returned %d", status)
 	}
 	return json.Unmarshal(body, v)
 }

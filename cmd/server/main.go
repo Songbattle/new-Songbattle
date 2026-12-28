@@ -62,6 +62,13 @@ func main() {
 		}
 	}
 
+	// Load the album banner for the start page
+	loadedBanner, err := loadBannerStore(bannerFilePath)
+	if err != nil {
+		log.Printf("Warning: could not load the album banner: %v", err)
+	}
+	banner = loadedBanner
+
 	// Load the battle counts
 	loadedStats, err := loadBattleStats(statsFilePath, time.Now())
 	if err != nil {
@@ -69,8 +76,16 @@ func main() {
 	}
 	stats = loadedStats
 
+	// Load the featured artists for the start page
+	loadedFeatured, err := loadFeaturedList(featuredFilePath)
+	if err != nil {
+		log.Printf("Warning: could not load featured artists, using the default list: %v", err)
+	}
+	featured = loadedFeatured
+
 	// Start background token refresh routine
 	startTokenRefreshRoutine()
+	startSpotifyCacheSweeper()
 
 	// start results cleanup: remove files older than configured TTL every configured interval
 	resultsDir := "./web/results"
@@ -96,9 +111,11 @@ func main() {
 	http.HandleFunc("/api/generate-image", cors(generateImageHandler))
 	http.HandleFunc("/api/version", cors(versionHandler))
 	http.HandleFunc("/api/search", cors(searchHandler))
+	http.HandleFunc("/api/featured", cors(featuredHandler))
 	http.HandleFunc("/api/albums/", cors(albumTracksHandler))
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
 	http.HandleFunc("/api/stats", cors(statsHandler))
+	http.HandleFunc("/api/banner", cors(bannerHandler))
 	http.HandleFunc("/api/daily", cors(dailyHandler))
 
 	// serve result images (single files only, no listing)
@@ -814,7 +831,7 @@ func albumTracksHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]interface{}{"id": id, "name": "Mock Album " + id, "images": []interface{}{}})
 			return
 		}
-		proxySpotify(w, fmt.Sprintf("https://api.spotify.com/v1/albums/%s", id), "/api/albums")
+		proxySpotify(w, spotifyAlbumURL(id), "/api/albums")
 		return
 	}
 	if spotifyClientID == "" || spotifyClientSecret == "" {
@@ -1128,27 +1145,22 @@ func spaHandler(w http.ResponseWriter, r *http.Request) {
 
 // proxySpotify forwards a GET to the Spotify API with the stored token.
 func proxySpotify(w http.ResponseWriter, apiURL, label string) {
-	token, err := getValidToken()
-	if err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "no valid token available"})
+	status, body, err := spotifyGet(context.Background(), apiURL)
+	if errors.Is(err, errNoToken) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 		return
 	}
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, apiURL, nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode == 429 {
+	if status == 429 {
 		notifyDiscordRateLimit()
-	} else if resp.StatusCode >= 400 {
-		notifyDiscordError(label, resp.StatusCode, string(body))
+	} else if status >= 400 {
+		notifyDiscordError(label, status, string(body))
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(resp.StatusCode)
+	w.WriteHeader(status)
 	w.Write(body)
 }
 

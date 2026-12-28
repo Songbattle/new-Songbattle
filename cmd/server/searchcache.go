@@ -5,27 +5,41 @@ import (
 	"time"
 )
 
+// Spotify's Developer Terms (IV.3) only allow temporary copies of metadata, as
+// far as the app needs them to work well. So these caches live in memory, are
+// small, and sweepSpotifyCaches drops what has expired. They hold catalog data
+// only, nothing about who asked for it.
 const (
-	searchCacheTTL = 10 * time.Minute
+	albumCacheTTL  = 6 * time.Hour
+	albumCacheMax  = 300
+	searchCacheTTL = time.Hour
 	searchCacheMax = 500
+
+	cacheSweepInterval = 5 * time.Minute
 )
 
-type cachedSearch struct {
+type cachedResponse struct {
 	body    []byte
 	expires time.Time
 }
 
-// searchCache keeps recent Spotify search responses in memory. The start page
-// runs the same default search for every visitor, and live search repeats
-// common queries, so this saves both waiting time and Spotify rate limit.
-type searchCache struct {
+// responseCache keeps recent Spotify responses in memory for ttl, at most max.
+type responseCache struct {
+	ttl time.Duration
+	max int
+
 	mu      sync.Mutex
-	entries map[string]cachedSearch
+	entries map[string]cachedResponse
 }
 
-var albumSearchCache searchCache
+var (
+	// albumSearchCache: live search repeats common queries.
+	albumSearchCache = responseCache{ttl: searchCacheTTL, max: searchCacheMax}
+	// albumCache holds albums and further pages of their tracks by API URL.
+	albumCache = responseCache{ttl: albumCacheTTL, max: albumCacheMax}
+)
 
-func (c *searchCache) get(key string) ([]byte, bool) {
+func (c *responseCache) get(key string) ([]byte, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	e, ok := c.entries[key]
@@ -35,26 +49,61 @@ func (c *searchCache) get(key string) ([]byte, bool) {
 	return e.body, true
 }
 
-func (c *searchCache) put(key string, body []byte) {
+func (c *responseCache) put(key string, body []byte) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	now := time.Now()
-	if len(c.entries) >= searchCacheMax {
+	if c.entries == nil {
+		c.entries = make(map[string]cachedResponse)
+	}
+	if _, ok := c.entries[key]; !ok && len(c.entries) >= c.max {
+		// Full: make room by dropping the oldest entry
+		oldest := ""
 		for k, e := range c.entries {
-			if now.After(e.expires) {
-				delete(c.entries, k)
+			if oldest == "" || e.expires.Before(c.entries[oldest].expires) {
+				oldest = k
 			}
 		}
+		delete(c.entries, oldest)
 	}
-	// Still full of fresh entries, or first use: start over
-	if c.entries == nil || len(c.entries) >= searchCacheMax {
-		c.entries = make(map[string]cachedSearch)
-	}
-	c.entries[key] = cachedSearch{body: body, expires: now.Add(searchCacheTTL)}
+	c.entries[key] = cachedResponse{body: body, expires: time.Now().Add(c.ttl)}
 }
 
-func (c *searchCache) clear() {
+// sweep deletes expired entries.
+func (c *responseCache) sweep(now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for k, e := range c.entries {
+		if now.After(e.expires) {
+			delete(c.entries, k)
+		}
+	}
+}
+
+func (c *responseCache) clear() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.entries = nil
+}
+
+// sweepSpotifyCaches deletes expired Spotify data, which would otherwise stay
+// in memory until the same album or search is requested again.
+func sweepSpotifyCaches(now time.Time) {
+	albumSearchCache.sweep(now)
+	albumCache.sweep(now)
+
+	sourceCacheMu.Lock()
+	defer sourceCacheMu.Unlock()
+	for k, e := range sourceCache {
+		if now.After(e.expires) {
+			delete(sourceCache, k)
+		}
+	}
+}
+
+func startSpotifyCacheSweeper() {
+	go func() {
+		for now := range time.Tick(cacheSweepInterval) {
+			sweepSpotifyCaches(now)
+		}
+	}()
 }

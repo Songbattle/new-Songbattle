@@ -17,8 +17,6 @@ func search(query string) *httptest.ResponseRecorder {
 func TestSearchIsCachedPerQueryAndPage(t *testing.T) {
 	calls := 0
 	stubSpotify(t, func(*http.Request) (int, string) { calls++; return 200, fmt.Sprintf(`{"n":%d}`, calls) })
-	albumSearchCache.clear()
-	t.Cleanup(albumSearchCache.clear)
 
 	for _, step := range []struct {
 		query string
@@ -41,8 +39,6 @@ func TestSearchIsCachedPerQueryAndPage(t *testing.T) {
 func TestFailedSearchIsNotCached(t *testing.T) {
 	status := http.StatusBadGateway
 	stubSpotify(t, func(*http.Request) (int, string) { return status, `{}` })
-	albumSearchCache.clear()
-	t.Cleanup(albumSearchCache.clear)
 
 	if rec := search("album=red"); rec.Code != http.StatusBadGateway {
 		t.Fatalf("status = %d, want 502", rec.Code)
@@ -53,17 +49,41 @@ func TestFailedSearchIsNotCached(t *testing.T) {
 	}
 }
 
-func TestSearchCacheExpiresAndStaysBounded(t *testing.T) {
-	var c searchCache
+func TestResponseCacheExpiresAndStaysBounded(t *testing.T) {
+	c := responseCache{ttl: time.Hour, max: 3}
 	c.put("old", []byte("x"))
-	c.entries["old"] = cachedSearch{body: []byte("x"), expires: time.Now().Add(-time.Second)}
+	c.entries["old"] = cachedResponse{body: []byte("x"), expires: time.Now().Add(-time.Second)}
 	if _, ok := c.get("old"); ok {
 		t.Error("expired entry was served")
 	}
-	for i := 0; i < searchCacheMax*2+10; i++ {
+	c.put("fresh", nil)
+	c.sweep(time.Now())
+	if _, ok := c.entries["old"]; ok || len(c.entries) != 1 {
+		t.Errorf("after sweep: %d entries, want only the fresh one", len(c.entries))
+	}
+	for i := range 10 {
 		c.put(fmt.Sprint(i), nil)
-		if len(c.entries) > searchCacheMax {
+		if len(c.entries) > c.max {
 			t.Fatalf("cache grew to %d entries", len(c.entries))
 		}
+	}
+	if _, ok := c.get("9"); !ok {
+		t.Error("newest entry was dropped")
+	}
+}
+
+func TestSweepDropsExpiredSpotifyData(t *testing.T) {
+	stubSpotify(t, func(r *http.Request) (int, string) { return 200, albumPage(r, 12) })
+	search("album=red")
+	if _, err := loadRankingSource("abc"); err != nil {
+		t.Fatal(err)
+	}
+	sweepSpotifyCaches(time.Now())
+	if len(albumSearchCache.entries) != 1 || len(albumCache.entries) != 1 || len(sourceCache) != 1 {
+		t.Error("fresh entries were dropped")
+	}
+	sweepSpotifyCaches(time.Now().Add(albumCacheTTL + time.Minute))
+	if len(albumSearchCache.entries)+len(albumCache.entries)+len(sourceCache) != 0 {
+		t.Error("expired entries were kept")
 	}
 }
