@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import api from './utils/api'
+import { albumHash, decodeRanking, parseAlbumHash } from './utils/ranking'
 import Header from './components/Header'
 import SearchPanel from './components/SearchPanel'
 import AlbumView from './components/AlbumView'
 import Voting from './components/Voting'
 import Results from './components/Results'
+import { Comparison, CompareInvite, FriendNotice } from './components/Comparison'
 import Sidebar from './components/Sidebar'
 import Footer from './components/Footer'
 import Hero from './components/Hero'
@@ -53,6 +55,8 @@ function App() {
   const [tracks, setTracks] = useState([])
   const [votingActive, setVotingActive] = useState(false)
   const [resultsActive, setResultsActive] = useState(false)
+  const [friendCode, setFriendCode] = useState(null) // a friend's ranking from the link
+  const [myOrder, setMyOrder] = useState(null) // own finished ranking, as track positions
   const [showPrivacy, setShowPrivacy] = useState(false)
   const [tokenStatus, setTokenStatus] = useState(null) // null: not known yet
   const [loginInfo, setLoginInfo] = useState(null)
@@ -75,7 +79,7 @@ function App() {
       setShowPrivacy(true)
     }
 
-    // Open a shared album from the URL hash (#album=ID)
+    // Open a shared album from the URL hash (#album=ID), maybe with a friend's ranking
     loadFromHash()
 
     // Handle browser navigation
@@ -140,32 +144,44 @@ function App() {
   }
 
   const loadFromHash = async () => {
-    const m = window.location.hash.match(/^#album=([A-Za-z0-9]+)$/i)
-    if (!m) return
-    const id = m[1]
-    if (currentRef.current === id) return
+    const link = parseAlbumHash(window.location.hash)
+    if (!link) return
+    const { id } = link
+    // The open album only needs reloading if the link brings its own ranking.
+    // Otherwise keep the battle or result and just compare with the friend.
+    if (currentRef.current === id && !link.you) {
+      setFriendCode(link.vs || null)
+      return
+    }
     const meta = await api(`/api/albums/${id}`)
     if (!meta || meta.error || !meta.id) {
       setLoginInfo({ type: 'warning', message: 'Could not load the shared album.' })
       setTimeout(() => setLoginInfo(null), 8000)
       return
     }
-    handleSelectAlbum(meta)
+    handleSelectAlbum(meta, link)
   }
 
-  const handleSelectAlbum = async (album) => {
+  const handleSelectAlbum = async (album, link = {}) => {
     currentRef.current = album.id
-    if (window.location.hash !== `#album=${album.id}`) {
-      window.history.replaceState({}, '', `${window.location.pathname}#album=${album.id}`)
+    const hash = albumHash(album.id, link)
+    if (window.location.hash !== hash) {
+      window.history.replaceState({}, '', window.location.pathname + hash)
     }
     setCurrentAlbum(album)
     const res = await api(`/api/albums/${album.id}/tracks`)
     const trackList = (res.items || []).filter((t) => t && t.id && t.name)
     
     setTracks(trackList)
+    setFriendCode(link.vs || null)
     setVotingActive(false)
     setResultsActive(false)
-    
+
+    // The link already holds both rankings: show the comparison, no battle
+    const linkedOrder = decodeRanking(link.vs, trackList.length) && decodeRanking(link.you, trackList.length)
+    setMyOrder(linkedOrder)
+    if (linkedOrder) return
+
     // Auto-start voting if enough tracks
     if (trackList.length >= 2) {
       setTimeout(() => {
@@ -220,15 +236,19 @@ function App() {
     localStorage.setItem('scores', JSON.stringify({}))
     localStorage.removeItem('isPlaylistBattle') // left over from the removed playlist mode
     
+    setMyOrder(null)
     setVotingActive(true)
     setResultsActive(false)
   }
 
   const handleStartVoting = () => {
+    window.history.replaceState({}, '', window.location.pathname + albumHash(currentAlbum.id, { vs: friendCode }))
     startVotingWithTracks(tracks)
   }
 
   const handleShowResults = () => {
+    // After the last vote, the first list holds all track positions in ranked order
+    setMyOrder(JSON.parse(localStorage.getItem('lstMember') || '[]')[0] || null)
     setVotingActive(false)
     setResultsActive(true)
   }
@@ -237,6 +257,8 @@ function App() {
     currentRef.current = null
     window.history.replaceState({}, '', window.location.pathname + window.location.search)
     setCurrentAlbum(null)
+    setFriendCode(null)
+    setMyOrder(null)
     setTracks([])
     setVotingActive(false)
     setResultsActive(false)
@@ -272,6 +294,8 @@ function App() {
     )
   }
 
+  const friendOrder = decodeRanking(friendCode, tracks.length)
+
   return (
     <div className={currentAlbum ? 'album-mode' : ''}>
       <div className="container">
@@ -291,6 +315,10 @@ function App() {
               />
             )}
 
+            {friendCode && tracks.length >= 2 && (votingActive || !friendOrder) && (
+              <FriendNotice valid={Boolean(friendOrder)} />
+            )}
+
             {votingActive && (
               <Voting tracks={tracks} onShowResults={handleShowResults} />
             )}
@@ -303,6 +331,18 @@ function App() {
                 album={currentAlbum}
               />
             )}
+
+            {friendOrder && myOrder && (
+              <Comparison
+                album={currentAlbum}
+                tracks={tracks}
+                mine={myOrder}
+                theirs={friendOrder}
+                onRank={resultsActive ? undefined : handleStartVoting}
+              />
+            )}
+
+            {resultsActive && myOrder && <CompareInvite album={currentAlbum} order={myOrder} />}
           </div>
 
           {!currentAlbum && <Sidebar />}

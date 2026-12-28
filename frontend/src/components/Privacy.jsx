@@ -3,7 +3,7 @@ function Privacy() {
     <div className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-date">Last updated: December 27, 2026</p>
+        <p className="privacy-date">Last updated: December 28, 2026</p>
         
         <section className="privacy-section">
           <h2>Data Collection</h2>
@@ -47,6 +47,16 @@ function Privacy() {
             of items, and link is sent to a private Discord channel used by the site
             operator for monitoring. Please do not enter personal information as a
             title.
+          </p>
+        </section>
+
+        <section className="privacy-section">
+          <h2>Comparison Links</h2>
+          <p>
+            A link for comparing rankings with a friend contains the album and the
+            order of its songs. The comparison is calculated in the browser, and the
+            ranking in the link is not sent to our server. Anyone who has the link
+            can read the ranking.
           </p>
         </section>
 
