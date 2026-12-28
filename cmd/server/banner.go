@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 	"unicode/utf8"
 )
 
@@ -16,6 +17,8 @@ const (
 	bannerFilePath     = "./data/banner.json"
 	bannerDefaultLabel = "New album"
 	bannerMaxLabel     = 60
+	// Banners disappear on their own, in case the admin forgets to remove them
+	bannerLifetime = 30 * 24 * time.Hour
 )
 
 // albumBanner highlights one album at the top of the start page. Admins choose
@@ -26,6 +29,8 @@ type albumBanner struct {
 	Name   string `json:"name"`
 	Artist string `json:"artist"`
 	Cover  string `json:"cover"`
+	// Expires is when the banner disappears.
+	Expires time.Time `json:"expires"`
 }
 
 // bannerStore holds the current banner; nil means that none is shown.
@@ -57,9 +62,13 @@ func loadBannerStore(path string) (*bannerStore, error) {
 	return s, nil
 }
 
-func (s *bannerStore) get() *albumBanner {
+// get returns the banner, or nil if there is none or it has expired.
+func (s *bannerStore) get(now time.Time) *albumBanner {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.banner != nil && !now.Before(s.banner.Expires) {
+		return nil
+	}
 	return s.banner
 }
 
@@ -97,7 +106,7 @@ func (s *bannerStore) set(b *albumBanner) error {
 // bannerHandler returns the banner for the start page, or null.
 func bannerHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]*albumBanner{"banner": banner.get()})
+	writeJSON(w, http.StatusOK, map[string]*albumBanner{"banner": banner.get(time.Now())})
 }
 
 // adminBannerHandler sets the banner (POST with id and label) or removes it (DELETE).
@@ -134,7 +143,14 @@ func adminBannerHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "A battle needs at least 2 tracks."})
 			return
 		}
-		b = &albumBanner{ID: req.ID, Label: label, Name: src.Title, Artist: src.Artist, Cover: src.CoverURL}
+		b = &albumBanner{
+			ID:      req.ID,
+			Label:   label,
+			Name:    src.Title,
+			Artist:  src.Artist,
+			Cover:   src.CoverURL,
+			Expires: time.Now().Add(bannerLifetime).UTC().Truncate(time.Second),
+		}
 	case http.MethodDelete:
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})

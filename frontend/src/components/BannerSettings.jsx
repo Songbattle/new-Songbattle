@@ -53,7 +53,9 @@ function BannerSettings() {
   return (
     <section className="admin-section">
       <h2>Album banner</h2>
-      <p className="muted">Highlights one album at the top of the start page, for example a new release.</p>
+      <p className="muted">
+        Highlights one album at the top of the start page, for example a new release. It disappears after 30 days.
+      </p>
       {error && <div className="admin-notice warning" role="alert">{error}</div>}
       {banner ? (
         <div className="banner-row">
@@ -62,6 +64,7 @@ function BannerSettings() {
             <span className="muted">{banner.label}</span>
             <strong>{banner.name}</strong>
             <span className="muted">{banner.artist}</span>
+            <span className="muted">Shown until {new Date(banner.expires).toLocaleDateString()}</span>
           </span>
           <button
             type="button"

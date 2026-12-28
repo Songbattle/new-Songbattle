@@ -62,18 +62,25 @@ func TestAlbumBanner(t *testing.T) {
 	if code := send(http.MethodPost, `{"id":"bannerAlbum"}`, true); code != http.StatusOK {
 		t.Fatalf("set: %d", code)
 	}
-	want := `{"banner":{"id":"bannerAlbum","label":"New album","name":"Midnights","artist":"Taylor Swift","cover":"https://i.scdn.co/image/x"}}`
+	expires := banner.get(time.Now()).Expires
+	if left := time.Until(expires); left < bannerLifetime-time.Minute || left > bannerLifetime {
+		t.Errorf("banner expires in %v", left)
+	}
+	want := `{"banner":{"id":"bannerAlbum","label":"New album","name":"Midnights","artist":"Taylor Swift","cover":"https://i.scdn.co/image/x","expires":"` + expires.Format(time.RFC3339) + `"}}`
 	if got := public(); got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
 	if banner, err = loadBannerStore(path); err != nil || public() != want {
 		t.Errorf("after a restart: %s, %v", public(), err)
 	}
+	if banner.get(expires.Add(-time.Second)) == nil || banner.get(expires) != nil {
+		t.Error("banner doesn't disappear at its expiry")
+	}
 
 	if code := send(http.MethodDelete, "", true); code != http.StatusOK || public() != `{"banner":null}` {
 		t.Errorf("remove: %d, %s", code, public())
 	}
-	if banner, err = loadBannerStore(path); err != nil || banner.get() != nil {
+	if banner, err = loadBannerStore(path); err != nil || banner.get(time.Now()) != nil {
 		t.Errorf("banner is back after a restart: %v", err)
 	}
 }
