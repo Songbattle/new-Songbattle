@@ -746,6 +746,58 @@ input[type='text']::placeholder {
   transition: transform 0.2s, border-color 0.2s, background 0.2s;
 }
 
+.album-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(29, 185, 84, 0.4);
+  background: linear-gradient(90deg, rgba(29, 185, 84, 0.18), rgba(29, 185, 84, 0.05));
+  color: var(--white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.album-banner:hover {
+  border-color: var(--accent);
+}
+
+.album-banner img {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.album-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.album-banner-text strong {
+  font-size: 18px;
+}
+
+.album-banner-label,
+.album-banner-action {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.album-banner-action {
+  white-space: nowrap;
+}
+
 .hero-step:hover {
   transform: translateY(-3px);
   border-color: rgba(29, 185, 84, 0.4);
@@ -899,6 +951,35 @@ button.ghost:not(:disabled):hover {
 
 .admin-section .bad {
   color: #f87171;
+}
+
+.banner-row,
+.banner-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.banner-row img {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.banner-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.banner-form input[type='text'] {
+  flex: 1 1 200px;
+  width: auto;
 }
 
 .admin-user {
