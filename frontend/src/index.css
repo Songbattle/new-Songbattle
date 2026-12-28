@@ -746,12 +746,17 @@ input[type='text']::placeholder {
   transition: transform 0.2s, border-color 0.2s, background 0.2s;
 }
 
+.album-banners {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
 .album-banner {
   display: flex;
   align-items: center;
   gap: 16px;
   width: 100%;
-  margin-bottom: 20px;
   padding: 14px 18px;
   border-radius: 14px;
   border: 1px solid rgba(29, 185, 84, 0.4);
@@ -975,6 +980,13 @@ button.ghost:not(:disabled):hover {
   flex: 1 1 160px;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.banner-label-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
 }
 
 .banner-form input[type='text'] {

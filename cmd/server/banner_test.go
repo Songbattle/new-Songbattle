@@ -57,32 +57,42 @@ func TestAlbumBanner(t *testing.T) {
 			t.Errorf("%s: %d", body, code)
 		}
 	}
-	if got := public(); got != `{"banner":null}` {
+	if got := public(); got != `{"banners":[]}` {
 		t.Errorf("banner without a choice: %s", got)
 	}
 
 	if code := send(http.MethodPost, `{"id":"bannerAlbum"}`, true); code != http.StatusOK {
 		t.Fatalf("set: %d", code)
 	}
-	expires := banner.get(time.Now(), "en").Expires
+	expires := banner.list(time.Now())[0].Expires
 	if left := time.Until(expires); left < bannerLifetime-time.Minute || left > bannerLifetime {
 		t.Errorf("banner expires in %v", left)
 	}
-	want := `{"banner":{"id":"bannerAlbum","label":"New album","name":"Midnights","artist":"Taylor Swift","cover":"https://i.scdn.co/image/x","language":"","expires":"` + expires.Format(time.RFC3339) + `"}}`
+	want := `{"banners":[{"id":"bannerAlbum","label":"New album","name":"Midnights","artist":"Taylor Swift","cover":"https://i.scdn.co/image/x","language":"","expires":"` + expires.Format(time.RFC3339) + `"}]}`
 	if got := public(); got != want {
 		t.Errorf("got %s, want %s", got, want)
 	}
 	if banner, err = loadBannerStore(path); err != nil || public() != want {
 		t.Errorf("after a restart: %s, %v", public(), err)
 	}
-	if banner.get(expires.Add(-time.Second), "") == nil || banner.get(expires, "") != nil {
+	if len(banner.list(expires.Add(-time.Second))) != 1 || len(banner.list(expires)) != 0 {
 		t.Error("banner doesn't disappear at its expiry")
 	}
 
-	if code := send(http.MethodDelete, "", true); code != http.StatusOK || public() != `{"banner":null}` {
+	if code := send(http.MethodPatch, `{"id":"bannerAlbum","label":" Out  now "}`, true); code != http.StatusOK {
+		t.Errorf("change text: %d", code)
+	}
+	if got := public(); got != strings.Replace(want, "New album", "Out now", 1) {
+		t.Errorf("after changing the text: %s", got)
+	}
+	if code := send(http.MethodPatch, `{"id":"bannerAlbum","language":"de","label":"x"}`, true); code != http.StatusNotFound {
+		t.Errorf("change text of a missing banner: %d", code)
+	}
+
+	if code := send(http.MethodDelete, `{"id":"bannerAlbum"}`, true); code != http.StatusOK || public() != `{"banners":[]}` {
 		t.Errorf("remove: %d, %s", code, public())
 	}
-	if banner, err = loadBannerStore(path); err != nil || banner.get(time.Now(), "") != nil {
+	if banner, err = loadBannerStore(path); err != nil || len(banner.list(time.Now())) != 0 {
 		t.Errorf("banner is back after a restart: %v", err)
 	}
 }
@@ -100,37 +110,46 @@ func TestBannerPerLanguage(t *testing.T) {
 	}
 	check := func(now time.Time, want map[string]string) {
 		t.Helper()
-		for language, id := range want {
-			got := ""
-			if b := s.get(now, language); b != nil {
-				got = b.ID
+		for language, ids := range want {
+			got := []string{}
+			for _, b := range s.forLanguage(now, language) {
+				got = append(got, b.ID)
 			}
-			if got != id {
-				t.Errorf("%q: got banner %q, want %q", language, got, id)
+			if strings.Join(got, " ") != ids {
+				t.Errorf("%q: got banners %q, want %q", language, got, ids)
 			}
+		}
+	}
+	add := func(id, language string, lifetime time.Duration) {
+		t.Helper()
+		if _, err := s.add(now, albumBanner{ID: id, Language: language, Expires: now.Add(lifetime)}); err != nil {
+			t.Fatal(err)
 		}
 	}
 	check(now, map[string]string{"de": "old", "en": "old", "": "old"})
 
-	set := func(language string, b *albumBanner) {
-		t.Helper()
-		if _, err := s.set(now, language, b); err != nil {
-			t.Fatal(err)
-		}
-	}
-	set("de", &albumBanner{ID: "german", Language: "de", Expires: now.Add(time.Hour)})
-	set("fr", &albumBanner{ID: "french", Language: "fr", Expires: now.Add(time.Hour)})
+	add("de1", "de", time.Hour)
+	add("fr1", "fr", time.Hour)
+	add("de2", "de", 2*time.Hour)
+	add("de3", "de", time.Hour)
 	if s, err = loadBannerStore(path); err != nil {
 		t.Fatal(err)
 	}
-	check(now, map[string]string{"de": "german", "fr": "french", "en": "old"})
-	// Each banner expires on its own, then the one for everyone is shown
-	check(now.Add(time.Hour), map[string]string{"de": "old", "en": "old"})
-
-	set("de", &albumBanner{ID: "german2", Language: "de", Expires: now.Add(time.Hour)})
-	set("", nil)
-	check(now, map[string]string{"de": "german2", "fr": "french", "en": ""})
-	if n := len(s.list(now)); n != 2 {
-		t.Errorf("%d banners, want 2", n)
+	check(now, map[string]string{"de": "de3 de2 de1", "fr": "fr1", "en": "old"})
+	if _, err := s.add(now, albumBanner{ID: "de4", Language: "de", Expires: now.Add(time.Hour)}); err != errTooManyBanners {
+		t.Errorf("fourth banner: %v", err)
 	}
+	// Each banner expires on its own, then the ones for all others are shown
+	check(now.Add(time.Hour), map[string]string{"de": "de2", "fr": "old"})
+	check(now.Add(2*time.Hour), map[string]string{"de": "old"})
+
+	// Choosing an album again only renews it
+	add("de1", "de", 3*time.Hour)
+	check(now, map[string]string{"de": "de3 de2 de1"})
+	check(now.Add(2*time.Hour), map[string]string{"de": "de1"})
+
+	if _, err := s.remove(now, "old", ""); err != nil {
+		t.Fatal(err)
+	}
+	check(now, map[string]string{"de": "de3 de2 de1", "fr": "fr1", "en": ""})
 }
