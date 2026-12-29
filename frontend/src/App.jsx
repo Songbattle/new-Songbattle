@@ -290,7 +290,7 @@ function App() {
       <div className="container">
         <Header tokenStatus={tokenStatus} />
 
-        <div className="centered-content">
+        <main className="centered-content">
           <div>
             {!currentAlbum && <Hero />}
             {!currentAlbum && tokenStatus !== false && <AlbumBanner onSelect={handleSelectAlbum} />}
@@ -321,7 +321,7 @@ function App() {
           </div>
 
           {!currentAlbum && <Sidebar />}
-        </div>
+        </main>
       </div>
       
       <Footer />
