@@ -217,7 +217,14 @@ func (s *bannerStore) update(now time.Time, change func([]albumBanner) ([]albumB
 // bannerHandler returns the banners for the visitor's browser language.
 func bannerHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]interface{}{"banners": banner.forLanguage(time.Now(), browserLanguage(r))})
+	now := time.Now()
+	banners := banner.forLanguage(now, browserLanguage(r))
+	ids := make([]string, len(banners))
+	for i, b := range banners {
+		ids[i] = b.ID
+	}
+	startPagePreloader.preload(now, ids...)
+	writeJSON(w, http.StatusOK, map[string]interface{}{"banners": banners})
 }
 
 // adminBannerHandler lists all banners (GET), adds one (POST), changes the text
