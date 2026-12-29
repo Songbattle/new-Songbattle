@@ -60,8 +60,9 @@ services:
     container_name: songbattle-cloudflared
     command: tunnel --no-autoupdate run
     environment:
-      # Required: token of the tunnel, from the Cloudflare dashboard
-      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env, see README.md}
+      # Required: token of the tunnel, from the Cloudflare dashboard.
+      # The tunnel's published application must point to http://songbattle:8080
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
     depends_on:
       - songbattle
     restart: unless-stopped
