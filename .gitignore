@@ -7,3 +7,10 @@
 node_modules/
 dist/
 web/uploads/
+
+# Server-specific Compose settings
+docker-compose.override.yml
+
+# Data of the running app, includes the Spotify token
+/data/
+/results/

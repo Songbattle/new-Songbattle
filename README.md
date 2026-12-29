@@ -25,6 +25,59 @@ bound to `127.0.0.1` for local access.
 If the tunnel does not connect, check `docker compose logs cloudflared`.
 For the other variables, see [AUTHENTICATION.md](AUTHENTICATION.md).
 
+## Data
+
+The app keeps its files next to `docker-compose.yml`:
+
+- `./data`: Spotify token, battle counts and admin settings. Keep it private and back it up.
+- `./results`: generated result images, deleted after `UPLOAD_TTL_DAYS`.
+
+### Moving from the old Docker volumes
+
+Earlier versions kept these files in the Docker volumes `songbattle-data` and `songbattle-results`.
+Copy them out **before** the first `docker compose up -d` with the new file, while the old container
+still exists. Otherwise the app starts empty and Spotify has to be connected again:
+
+```bash
+docker stop songbattle
+mkdir -p data results
+docker cp songbattle:/app/data/. ./data
+docker cp songbattle:/app/web/results/. ./results
+ls -la data   # should list spotify_token.json and stats.json
+docker compose pull
+docker compose up -d
+```
+
+The old volumes are not deleted. Once everything works, find them with
+`docker volume ls | grep songbattle` and remove them with `docker volume rm`.
+
+## Server-specific settings and updates
+
+Put settings for one server, such as labels, in `docker-compose.override.yml` next to
+`docker-compose.yml`. Compose merges both files on its own, and git ignores the override, so
+`git pull` never conflicts with it:
+
+```bash
+cp docker-compose.override.example.yml docker-compose.override.yml
+docker compose config   # shows the merged result, including the secrets from .env
+docker compose up -d
+```
+
+Every push to `main` builds the image `ghcr.io/songbattle/new-songbattle:latest`. To update by hand:
+
+```bash
+git pull
+docker compose pull
+docker compose up -d
+```
+
+The label in the example lets [Watchtower](https://github.com/nicholas-fedor/watchtower) do this for
+the image. It only replaces the image: when a release changes `docker-compose.yml`, for example to
+pass on a new variable, run the commands above once.
+
+Watchtower can only update an image that was pulled. After a local `docker compose build`, run
+`docker compose pull` and `docker compose up -d` to go back to the published one.
+
 ## Imprint (Impressum)
 
 The page `/imprint` and its link in the footer appear once the operator's details are set in

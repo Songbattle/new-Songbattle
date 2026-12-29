@@ -1,0 +1,9 @@
+# Settings for one server only, for example labels.
+# Copy to docker-compose.override.yml: Compose merges it into docker-compose.yml
+# on its own, and git ignores it.
+
+services:
+  songbattle:
+    labels:
+      # Lets Watchtower update this container
+      - "com.centurylinklabs.watchtower.enable=true"
