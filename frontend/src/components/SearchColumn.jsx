@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import api from '../utils/api'
 
 const PAGE_LIMIT = 10 // Spotify's maximum for search in development mode
+const FEATURED_COUNT = 5 // placeholders while the suggestions load
 const DEBOUNCE_MS = 250
 const CACHE_MAX = 100
 
@@ -10,8 +11,17 @@ const CACHE_MAX = 100
 const cache = new Map()
 let lastSearch = { query: '', page: 0 }
 
-async function loadAlbums(query, page, limit) {
-  const key = JSON.stringify([query.toLowerCase(), page, limit])
+// Suggestions for the start page; the server picks and rotates them
+async function loadFeatured() {
+  const res = await api('/api/featured')
+  if (!res.albums) throw new Error('Loading suggestions failed')
+  const items = res.albums.items || []
+  return { items, offset: 0, limit: items.length, total: items.length }
+}
+
+async function loadAlbums(query, page) {
+  const limit = PAGE_LIMIT
+  const key = JSON.stringify([query.toLowerCase(), page])
   if (cache.has(key)) return cache.get(key)
 
   const offset = page * limit
@@ -27,15 +37,15 @@ async function loadAlbums(query, page, limit) {
 }
 
 // Smallest cover that is still sharp on high-resolution screens
-function coverUrl(item) {
+export function coverUrl(item) {
   const images = item.images || []
   const fitting = images.filter((img) => img.width >= 128).sort((a, b) => a.width - b.width)
   return (fitting[0] || images[0])?.url || `https://picsum.photos/seed/${item.id}/128`
 }
 
-function SearchColumn({ onSelect, disabled, defaultQuery, defaultLimit }) {
+function SearchColumn({ onSelect, disabled }) {
   const [input, setInput] = useState(lastSearch.query)
-  // What should be shown; an empty query stands for the default albums
+  // What should be shown; an empty query stands for the suggestions
   const [search, setSearch] = useState(lastSearch)
   // What is shown; stays visible until the next search has been answered
   const [shown, setShown] = useState(null)
@@ -55,7 +65,8 @@ function SearchColumn({ onSelect, disabled, defaultQuery, defaultLimit }) {
     let outdated = false
     setLoading(true)
     setFailed(false)
-    loadAlbums(search.query || defaultQuery, search.page, search.query ? PAGE_LIMIT : defaultLimit)
+    const request = search.query ? loadAlbums(search.query, search.page) : loadFeatured()
+    request
       .then((result) => {
         if (!outdated) setShown({ ...result, query: search.query })
       })
@@ -69,7 +80,7 @@ function SearchColumn({ onSelect, disabled, defaultQuery, defaultLimit }) {
     return () => {
       outdated = true
     }
-  }, [search, disabled, defaultQuery, defaultLimit])
+  }, [search, disabled])
 
   const searchFor = (value) => {
     clearTimeout(debounceTimer.current)
@@ -129,7 +140,7 @@ function SearchColumn({ onSelect, disabled, defaultQuery, defaultLimit }) {
 
       {failed && (
         <div className="search-message" role="alert">
-          Search failed.
+          {search.query ? 'Search failed.' : 'Suggestions could not be loaded.'}
           <button type="button" className="ghost" onClick={retry}>
             Try again
           </button>
@@ -138,7 +149,7 @@ function SearchColumn({ onSelect, disabled, defaultQuery, defaultLimit }) {
 
       {!shown && loading && (
         <ul className="album-list search-results" aria-hidden="true">
-          {Array.from({ length: defaultLimit }, (_, i) => (
+          {Array.from({ length: FEATURED_COUNT }, (_, i) => (
             <li key={i} className="album placeholder">
               <span className="cover" />
               <span className="meta">
@@ -156,7 +167,7 @@ function SearchColumn({ onSelect, disabled, defaultQuery, defaultLimit }) {
             <div className="search-message" role="status">
               {shown.total > shown.limit
                 ? 'No albums with at least 2 tracks on this page.'
-                : `No albums found for “${shown.query || defaultQuery}”.`}
+                : `No albums found for “${shown.query}”.`}
             </div>
           )}
 
@@ -175,7 +186,7 @@ function SearchColumn({ onSelect, disabled, defaultQuery, defaultLimit }) {
             ))}
           </ul>
 
-          {shown.total > 0 && (
+          {shown.query && shown.total > 0 && (
             <div className="search-pager">
               <button
                 type="button"

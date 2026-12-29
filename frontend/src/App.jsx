@@ -10,9 +10,12 @@ import { Comparison, CompareInvite, FriendNotice } from './components/Comparison
 import Sidebar from './components/Sidebar'
 import Footer from './components/Footer'
 import Hero from './components/Hero'
+import AlbumBanner from './components/AlbumBanner'
+import DailyBattle from './components/DailyBattle'
 import Privacy from './components/Privacy'
 import Admin from './components/Admin'
 import Stats from './components/Stats'
+import Imprint from './components/Imprint'
 
 // Efficient merge-sort based voting - only necessary comparisons
 function generateVotingPairs(tracks) {
@@ -284,6 +287,16 @@ function App() {
     )
   }
 
+  // Legal notice of the operator
+  if (window.location.pathname === '/imprint') {
+    return (
+      <div className="full-page">
+        <Imprint />
+        <Footer />
+      </div>
+    )
+  }
+
   // Show privacy page
   if (showPrivacy) {
     return (
@@ -304,6 +317,8 @@ function App() {
         <div className="centered-content">
           <div>
             {!currentAlbum && <Hero />}
+            {!currentAlbum && tokenStatus !== false && <AlbumBanner onSelect={handleSelectAlbum} />}
+            {!currentAlbum && tokenStatus !== false && <DailyBattle onSelectAlbum={handleSelectAlbum} />}
             {!currentAlbum && <SearchPanel onSelectAlbum={handleSelectAlbum} tokenStatus={tokenStatus} showIntro={!currentAlbum} loginInfo={loginInfo} />}
 
             {currentAlbum && (

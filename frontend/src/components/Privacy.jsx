@@ -3,7 +3,7 @@ function Privacy() {
     <div className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-date">Last updated: December 28, 2026</p>
+        <p className="privacy-date">Last updated: December 29, 2026</p>
         
         <section className="privacy-section">
           <h2>Data Collection</h2>
@@ -20,7 +20,11 @@ function Privacy() {
             All music data is retrieved through a single server-side connection
             operated by the site owner. Your own accounts are never accessed. Search
             terms and album links you enter are sent through our server
-            to fetch the matching music data.
+            to fetch the matching music data. To send fewer requests to Spotify, the
+            server keeps search results for about one hour and album data for about
+            six hours in memory, without any information about who asked for them.
+            The album suggestions and the highlighted albums on the start page
+            can depend on the language your browser asks for; we do not store it.
           </p>
         </section>
 
@@ -105,10 +109,15 @@ function Privacy() {
           <h2>Spotify Player and Cover Images</h2>
           <p>
             Album covers are loaded directly from Spotify's servers, also in the
-            album list on the start page. When a battle starts, embedded Spotify
-            players for the songs are loaded from open.spotify.com. In both cases
-            your browser connects to Spotify, so Spotify receives your IP address
-            and technical data such as your browser type.
+            album list on the start page. Embedded Spotify players for the songs
+            are only loaded from open.spotify.com after you click "Load Spotify
+            players". In both cases your browser connects to Spotify, so Spotify
+            receives your IP address and technical data such as your browser type.
+          </p>
+          <p>
+            Your click applies to all players until you reload or close the page. We
+            do not store it, so you will be asked again next time. Voting also works
+            without the players.
           </p>
           <p>
             Spotify may also set cookies or use similar technologies through the
@@ -160,6 +169,29 @@ function Privacy() {
               Cloudflare's Privacy Policy
             </a>{' '}
             for more information about their data handling practices.
+          </p>
+        </section>
+
+        <section className="privacy-section">
+          <h2>Bot Check on the Imprint Page</h2>
+          <p>
+            To protect the operator's contact details from automated collection, the
+            imprint page can use Cloudflare Turnstile. When you open that page, a
+            script from challenges.cloudflare.com checks whether you are a bot. For
+            this, Cloudflare processes technical data such as your IP address, TLS
+            fingerprint, and browser type, and also uses it to improve its bot
+            detection. Our server only sends Cloudflare the result code of the check
+            to confirm it. Turnstile is not loaded on any other page. Please refer to
+            Cloudflare's{' '}
+            <a
+              href="https://www.cloudflare.com/turnstile-privacy-policy/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="privacy-link"
+            >
+              Turnstile Privacy Addendum
+            </a>{' '}
+            for more information.
           </p>
         </section>
 

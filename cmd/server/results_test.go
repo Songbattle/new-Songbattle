@@ -38,6 +38,9 @@ func TestResultsHandler(t *testing.T) {
 		if rec.Code != tt.want {
 			t.Errorf("%s: status = %d, want %d", tt.path, rec.Code, tt.want)
 		}
+		if got := rec.Header().Get("X-Robots-Tag"); got != "noindex" {
+			t.Errorf("%s: X-Robots-Tag = %q, want noindex", tt.path, got)
+		}
 	}
 
 	// These redirect; the response must not reveal any file name.
