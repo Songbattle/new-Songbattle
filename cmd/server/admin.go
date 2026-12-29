@@ -8,6 +8,7 @@ package main
 //   - refresh the Spotify access token on demand,
 //   - choose the album banner on the start page,
 //   - see when the token expires,
+//   - see how many requests the Spotify cache saves,
 //   - edit the featured artists on the start page.
 //
 // Required environment variables:
@@ -112,6 +113,7 @@ func registerAdminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/admin/me", adminMeHandler)
 	mux.HandleFunc("/api/admin/banner", requireAdmin(adminBannerHandler))
 	mux.HandleFunc("/api/admin/daily", requireAdmin(adminDailyHandler))
+	mux.HandleFunc("/api/admin/cache", requireAdmin(adminCacheHandler))
 	mux.HandleFunc("/api/admin/status", requireAdmin(adminStatusHandler))
 	mux.HandleFunc("/api/admin/refresh-token", requireAdmin(adminRefreshTokenHandler))
 	mux.HandleFunc("/api/admin/featured", requireAdmin(adminFeaturedHandler))

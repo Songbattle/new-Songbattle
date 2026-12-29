@@ -56,6 +56,7 @@ func loadRankingSource(id string) (*rankingSource, error) {
 	sourceCacheMu.Lock()
 	if e, ok := sourceCache[key]; ok && now.Before(e.expires) {
 		sourceCacheMu.Unlock()
+		albumCache.countHit()
 		return e.src, nil
 	}
 	sourceCacheMu.Unlock()

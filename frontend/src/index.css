@@ -964,6 +964,50 @@ button.ghost:not(:disabled):hover {
   color: #f87171;
 }
 
+.cache-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.cache-table th,
+.cache-table td {
+  padding: 8px 0 8px 12px;
+  text-align: right;
+}
+
+.cache-table thead th {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  vertical-align: bottom;
+}
+
+.cache-table tbody tr {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.cache-table th:first-child,
+.cache-table td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+@media (max-width: 640px) {
+  .cache-table {
+    font-size: 14px;
+  }
+
+  .cache-table th,
+  .cache-table td {
+    padding-left: 6px;
+  }
+
+  .cache-table thead th {
+    font-size: 11px;
+  }
+}
+
 .banner-row,
 .banner-form {
   display: flex;
