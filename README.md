@@ -24,3 +24,41 @@ bound to `127.0.0.1` for local access.
 
 If the tunnel does not connect, check `docker compose logs cloudflared`.
 For the other variables, see [AUTHENTICATION.md](AUTHENTICATION.md).
+
+## Imprint (Impressum)
+
+The page `/imprint` and its link in the footer appear once the operator's details are set in
+`.env` on the server. They are public on the site but never belong in the repository:
+
+```bash
+IMPRINT_NAME="Erika Mustermann"
+IMPRINT_STREET="Musterstraße 1"
+IMPRINT_CITY="12345 Musterstadt"
+IMPRINT_EMAIL="mail@example.com"
+# Optional
+IMPRINT_COUNTRY="Germany"
+IMPRINT_PHONE="+49 123 456789"
+IMPRINT_VAT_ID="DE123456789"
+```
+
+Apply changes with `docker compose up -d`. If one of the first four is missing, the page stays off and
+`docker compose logs songbattle` names the missing variable.
+
+To make harvesting harder, the details are not in the page's HTML and the page is marked `noindex`.
+
+### Bot check (optional)
+
+With [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) the server only hands out the
+details after a check in the visitor's browser, which usually needs no click:
+
+1. In the Cloudflare dashboard, open **Turnstile** and add a widget in **Managed** mode with the site's hostname.
+2. Add both keys to `.env` and run `docker compose up -d`:
+
+   ```bash
+   TURNSTILE_SITE_KEY=...
+   TURNSTILE_SECRET_KEY=...
+   ```
+
+The check also needs `PUBLIC_URL`: the server only accepts checks done on that hostname. If one of the
+three is missing, the page stays off. Without keys there is no check. Don't put further hurdles
+in front of the page: an Impressum has to be easy to reach.

@@ -13,6 +13,7 @@ import DailyBattle from './components/DailyBattle'
 import Privacy from './components/Privacy'
 import Admin from './components/Admin'
 import Stats from './components/Stats'
+import Imprint from './components/Imprint'
 
 // Efficient merge-sort based voting - only necessary comparisons
 function generateVotingPairs(tracks) {
@@ -259,6 +260,16 @@ function App() {
     return (
       <div className="full-page">
         <Stats />
+        <Footer />
+      </div>
+    )
+  }
+
+  // Legal notice of the operator
+  if (window.location.pathname === '/imprint') {
+    return (
+      <div className="full-page">
+        <Imprint />
         <Footer />
       </div>
     )
