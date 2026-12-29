@@ -86,13 +86,20 @@ After signing in with an allowlisted Discord account, the admin page shows:
   Spotify doesn't return this date, so the server stores the connect time (`authorized_at` in
   `data/spotify_token.json`). For a token connected before this was tracked the date shows as unknown
   until you reconnect once. A Discord webhook warning is sent 14 and 3 days before expiry.
+- **Album banners**: highlights up to three albums at the top of the start page for 30 days each, optionally
+  different ones per browser language (stored in `data/banner.json`,
+  `GET`/`POST`/`PATCH`/`DELETE /api/admin/banner`)
+- **Battle of the day**: turns the daily album suggestion on the start page on or off (on by default; stored in
+  `data/daily.json`, `GET`/`PUT /api/admin/daily`)
 - **Refresh token now**: refreshes the access token with the stored refresh token
 - **Reconnect Spotify account**: runs the Spotify OAuth flow again and replaces the token
   (locked while the current token still works, unless the refresh token expires within 14 days or its
   expiry is unknown; `/login` then redirects back with `error=token_valid`)
 - **Featured artists**: the artists suggested on the start page (stored in `data/featured_artists.json`).
   The selection changes every hour. Pinned artists are always included, and artists with a language are only
-  shown to visitors whose browser uses that language (at least one of them per selection, if there is room)
+  shown to visitors whose browser uses that language (at least one of them per selection, if there is room).
+  Artists with a season (summer, Halloween, Christmas) are only shown at that time of the year and get up to two
+  places then. An optional album name limits the suggestions to matching albums
 
 Admin endpoints: `GET /auth/discord/login`, `GET /auth/discord/callback`, `POST /auth/logout`,
 `GET /api/admin/me`, `GET /api/admin/status`, `POST /api/admin/refresh-token`,

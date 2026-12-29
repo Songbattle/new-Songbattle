@@ -530,6 +530,12 @@ input[type='text']::placeholder {
   margin-bottom: 12px;
 }
 
+.imprint-address {
+  font-style: normal;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.8);
+}
+
 .privacy-link {
   color: var(--accent);
   text-decoration: none;
@@ -746,6 +752,63 @@ input[type='text']::placeholder {
   transition: transform 0.2s, border-color 0.2s, background 0.2s;
 }
 
+.album-banners {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.album-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid rgba(29, 185, 84, 0.4);
+  background: linear-gradient(90deg, rgba(29, 185, 84, 0.18), rgba(29, 185, 84, 0.05));
+  color: var(--white);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.album-banner:hover {
+  border-color: var(--accent);
+}
+
+.album-banner img {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.album-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.album-banner-text strong {
+  font-size: 18px;
+}
+
+.album-banner-label,
+.album-banner-action {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.album-banner-action {
+  white-space: nowrap;
+}
+
 .hero-step:hover {
   transform: translateY(-3px);
   border-color: rgba(29, 185, 84, 0.4);
@@ -901,6 +964,42 @@ button.ghost:not(:disabled):hover {
   color: #f87171;
 }
 
+.banner-row,
+.banner-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.banner-row img {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  object-fit: cover;
+}
+
+.banner-row-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.banner-label-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+}
+
+.banner-form input[type='text'] {
+  flex: 1 1 200px;
+  width: auto;
+}
+
 .admin-user {
   display: flex;
   align-items: center;
@@ -995,6 +1094,8 @@ button.ghost:not(:disabled):hover {
   overflow-wrap: anywhere;
 }
 
+.banner-form select,
+.banner-row select,
 .featured-list select,
 .featured-add select {
   padding: 9px 12px;
@@ -1274,4 +1375,61 @@ button.ghost:not(:disabled):hover {
   .easter-confetti { display: none; }
   .album-list .album.placeholder { animation: none; }
   .album-list button.album:hover { transform: none; }
+}
+
+/* Battle of the day */
+.daily {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.daily-cover {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.daily-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.daily-label {
+  margin: 0 0 4px;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.daily-album {
+  display: block;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.daily-info {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.daily-start {
+  flex: none;
+}
+
+@media (max-width: 560px) {
+  .daily {
+    flex-wrap: wrap;
+  }
+  .daily-cover {
+    width: 80px;
+    height: 80px;
+  }
+  .daily-start {
+    width: 100%;
+  }
 }

@@ -123,10 +123,11 @@ var sharePageTmpl = template.Must(template.New("share").Parse(`<!doctype html>
 <meta name="twitter:image" content="{{.ImageURL}}">
 <link rel="icon" href="/favicon.ico">
 <style>
-body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 16px;box-sizing:border-box;background:linear-gradient(#1a1030,#0b0716);color:#eee;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{margin:0;background:linear-gradient(#1a1030,#0b0716);color:#eee;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:20px;padding:24px 16px;box-sizing:border-box}
 img.full{max-width:min(540px,100%);height:auto;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.5)}
 a.btn{display:inline-block;padding:12px 22px;border-radius:999px;background:#1db954;color:#000;font-weight:700;text-decoration:none}
-main{width:min(540px,100%)}
+section{width:min(540px,100%)}
 header{display:flex;align-items:center;gap:16px;margin-bottom:20px}
 header img{width:112px;height:112px;object-fit:contain;border-radius:4px}
 h1{margin:4px 0;font-size:1.5rem;overflow-wrap:anywhere}
@@ -140,7 +141,8 @@ li:first-child b{color:#f7c948}
 </style>
 </head>
 <body>
-{{if .Items}}<main>
+<main>
+{{if .Items}}<section>
 <header>
 {{if .CoverURL}}<img src="{{.CoverURL}}" alt="">
 {{end}}<div><p class="label">My favorite ranking</p><h1>{{.Album}}</h1><p>{{.Artist}}</p></div>
@@ -148,8 +150,9 @@ li:first-child b{color:#f7c948}
 <ol>
 {{range .Items}}<li><b>{{.Rank}}</b><span>{{.Name}}</span></li>
 {{end}}</ol>
-</main>{{else}}<img class="full" src="{{.FullImageURL}}" alt="{{.PageTitle}}">{{end}}
+</section>{{else}}<img class="full" src="{{.FullImageURL}}" alt="{{.PageTitle}}">{{end}}
 <a class="btn" href="{{.AppURL}}">Rank it yourself on Songbattle</a>
+</main>
 </body>
 </html>`))
 

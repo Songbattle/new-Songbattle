@@ -37,7 +37,7 @@ async function loadAlbums(query, page) {
 }
 
 // Smallest cover that is still sharp on high-resolution screens
-function coverUrl(item) {
+export function coverUrl(item) {
   const images = item.images || []
   const fitting = images.filter((img) => img.width >= 128).sort((a, b) => a.width - b.width)
   return (fitting[0] || images[0])?.url || `https://picsum.photos/seed/${item.id}/128`

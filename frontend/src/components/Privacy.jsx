@@ -1,9 +1,9 @@
 function Privacy() {
   return (
-    <div className="privacy-page">
+    <main className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-date">Last updated: December 28, 2026</p>
+        <p className="privacy-date">Last updated: December 29, 2026</p>
         
         <section className="privacy-section">
           <h2>Data Collection</h2>
@@ -20,7 +20,10 @@ function Privacy() {
             All music data is retrieved through a single server-side connection
             operated by the site owner. Your own accounts are never accessed. Search
             terms and album links you enter are sent through our server
-            to fetch the matching music data. The album suggestions on the start page
+            to fetch the matching music data. To send fewer requests to Spotify, the
+            server keeps search results for about one hour and album data for about
+            six hours in memory, without any information about who asked for them.
+            The album suggestions and the highlighted albums on the start page
             can depend on the language your browser asks for; we do not store it.
           </p>
         </section>
@@ -165,6 +168,29 @@ function Privacy() {
         </section>
 
         <section className="privacy-section">
+          <h2>Bot Check on the Imprint Page</h2>
+          <p>
+            To protect the operator's contact details from automated collection, the
+            imprint page can use Cloudflare Turnstile. When you open that page, a
+            script from challenges.cloudflare.com checks whether you are a bot. For
+            this, Cloudflare processes technical data such as your IP address, TLS
+            fingerprint, and browser type, and also uses it to improve its bot
+            detection. Our server only sends Cloudflare the result code of the check
+            to confirm it. Turnstile is not loaded on any other page. Please refer to
+            Cloudflare's{' '}
+            <a
+              href="https://www.cloudflare.com/turnstile-privacy-policy/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="privacy-link"
+            >
+              Turnstile Privacy Addendum
+            </a>{' '}
+            for more information.
+          </p>
+        </section>
+
+        <section className="privacy-section">
           <h2>Contact</h2>
           <p>
             If you have any questions about this Privacy Policy, please visit our{' '}
@@ -183,7 +209,7 @@ function Privacy() {
           <a href="/" className="ghost">Back to Home</a>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

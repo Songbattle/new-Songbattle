@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -37,8 +38,32 @@ func TestSelectFeatured(t *testing.T) {
 			shown[n] = true
 		}
 	}
-	if len(shown) != 8 { // everyone without language
+	if len(shown) != 8 { // everyone without language and season
 		t.Errorf("artists shown in 100 hours: %v", shown)
+	}
+}
+
+func TestFeaturedSeasons(t *testing.T) {
+	count := func(season string, now time.Time) (n int) {
+		for _, a := range selectFeatured(defaultFeaturedArtists, now, "de") {
+			if a.Season == season {
+				n++
+			}
+		}
+		return n
+	}
+	for _, c := range []struct {
+		season, date string
+		want         int
+	}{
+		{"christmas", "2027-11-30", 0}, {"christmas", "2027-12-01", 2}, {"christmas", "2027-12-26", 2}, {"christmas", "2027-12-27", 0},
+		{"halloween", "2027-10-31", 2}, {"halloween", "2027-11-01", 0},
+		{"summer", "2027-07-15", 2}, {"summer", "2027-09-01", 0},
+	} {
+		day, _ := time.Parse(time.DateOnly, c.date)
+		if got := count(c.season, day); got != c.want {
+			t.Errorf("%s on %s: %d artists, want %d", c.season, c.date, got, c.want)
+		}
 	}
 }
 
@@ -112,6 +137,19 @@ func TestSuggestions(t *testing.T) {
 	}
 }
 
+func TestPickArtistAlbumsByName(t *testing.T) {
+	var items []*featuredAlbum
+	if err := json.Unmarshal([]byte(`[
+		{"id":"a","name":"Music Box","album_type":"album","total_tracks":10,"artists":[{"name":"Mariah Carey"}]},
+		{"id":"b","name":"Merry Christmas II You","album_type":"album","total_tracks":10,"artists":[{"name":"Mariah Carey"}]}]`), &items); err != nil {
+		t.Fatal(err)
+	}
+	got, err := pickArtistAlbums(items, featuredArtist{Name: "mariah carey", Album: "merry christmas"})
+	if err != nil || len(got) != 1 || got[0].ID != "b" {
+		t.Errorf("got %v, %v", got, err)
+	}
+}
+
 func TestAdminFeatured(t *testing.T) {
 	setupAdminTest(t)
 	stubSpotify(t, featuredSpotify)
@@ -141,6 +179,8 @@ func TestAdminFeatured(t *testing.T) {
 		`{"artists":[]}`,
 		`{"artists":[{"name":" "}]}`,
 		`{"artists":[{"name":"Queen"},{"name":"queen"}]}`,
+		`{"artists":[{"name":"Queen","season":"easter"}]}`,
+		`{"artists":[{"name":"Queen","season":"summer"}]}`,
 		`{"artists":[{"name":"Queen","language":"german"}]}`,
 		`{"artists":[{"name":"Queen"},{"name":"Nobody"}]}`,
 	} {

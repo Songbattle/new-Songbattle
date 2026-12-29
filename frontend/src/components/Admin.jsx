@@ -1,3 +1,5 @@
+import BannerSettings from './BannerSettings'
+import DailySettings from './DailySettings'
 import { useEffect, useState, useCallback } from 'react'
 import FeaturedArtists from './FeaturedArtists'
 
@@ -102,7 +104,7 @@ function Admin() {
   const token = status?.token
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       <div className="admin-container">
         <div className="admin-header">
           <h1>Admin</h1>
@@ -131,6 +133,10 @@ function Admin() {
               <span>Signed in as <strong>{me.user?.username}</strong></span>
               <button className="admin-button secondary" onClick={logout}>Sign out</button>
             </section>
+
+            <BannerSettings />
+
+            <DailySettings />
 
             <section className="admin-section">
               <h2>Spotify token</h2>
@@ -199,7 +205,7 @@ function Admin() {
           </>
         )}
       </div>
-    </div>
+    </main>
   )
 }
 

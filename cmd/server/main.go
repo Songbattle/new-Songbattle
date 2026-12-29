@@ -41,6 +41,7 @@ func main() {
 	spotifyClientSecret = os.Getenv("SPOTIFY_CLIENT_SECRET")
 	discordWebhookURL = os.Getenv("DISCORD_WEBHOOK_URL")
 	initAdminConfig()
+	logImprintStatus()
 	// Load persisted token if available
 	if err := loadTokenFromFile(); err != nil {
 		log.Printf("Warning: could not load token from file: %v", err)
@@ -59,6 +60,20 @@ func main() {
 		}
 	}
 
+	// Load the album banner for the start page
+	loadedBanner, err := loadBannerStore(bannerFilePath)
+	if err != nil {
+		log.Printf("Warning: could not load the album banner: %v", err)
+	}
+	banner = loadedBanner
+
+	// Load whether the battle of the day is on
+	loadedDaily, err := loadDailySwitch(dailyFilePath)
+	if err != nil {
+		log.Printf("Warning: could not load the battle of the day setting: %v", err)
+	}
+	dailySetting = loadedDaily
+
 	// Load the battle counts
 	loadedStats, err := loadBattleStats(statsFilePath, time.Now())
 	if err != nil {
@@ -75,6 +90,7 @@ func main() {
 
 	// Start background token refresh routine
 	startTokenRefreshRoutine()
+	startSpotifyCacheSweeper()
 
 	// start results cleanup: remove files older than configured TTL every configured interval
 	resultsDir := "./web/results"
@@ -104,6 +120,9 @@ func main() {
 	http.HandleFunc("/api/albums/", cors(albumTracksHandler))
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
 	http.HandleFunc("/api/stats", cors(statsHandler))
+	http.HandleFunc("/api/banner", cors(bannerHandler))
+	http.HandleFunc("/api/daily", cors(dailyHandler))
+	http.HandleFunc("/api/imprint", imprintHandler)
 
 	// rankings that are stored in the link itself
 	http.HandleFunc("/r/", rankingLinkHandler)
@@ -118,6 +137,8 @@ func main() {
 
 	// Chrome Private Prefetch Proxy traffic advice
 	http.HandleFunc("/.well-known/traffic-advice", trafficAdviceHandler)
+
+	http.HandleFunc("/imprint", imprintPageHandler)
 
 	// static files - serve built React app from web/dist with SPA fallback
 	http.HandleFunc("/", spaHandler)
@@ -823,7 +844,7 @@ func albumTracksHandler(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]interface{}{"id": id, "name": "Mock Album " + id, "images": []interface{}{}})
 			return
 		}
-		proxySpotify(w, fmt.Sprintf("https://api.spotify.com/v1/albums/%s", id), "/api/albums")
+		proxySpotify(w, spotifyAlbumURL(id), "/api/albums")
 		return
 	}
 	if spotifyClientID == "" || spotifyClientSecret == "" {
@@ -834,14 +855,19 @@ func albumTracksHandler(w http.ResponseWriter, r *http.Request) {
 	serveAlbumTracks(w, id)
 }
 
-// configHandler exposes small runtime config values (e.g. share link) from env
+// configHandler exposes small runtime config values from env: the share link,
+// whether there is an imprint to link to and the public Turnstile key for it
 func configHandler(w http.ResponseWriter, r *http.Request) {
 	share := os.Getenv("SHARE_URL")
 	if share == "" {
 		// provide empty string instead of null for JS friendliness
 		share = ""
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"share_url": share})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"share_url":          share,
+		"imprint":            len(imprintMissing()) == 0,
+		"turnstile_site_key": loadTurnstile().siteKey,
+	})
 }
 
 // versionHandler returns build version information
@@ -1052,6 +1078,13 @@ func spaHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	
+	// A missing file is a real 404. Answering with index.html makes crawlers
+	// take the start page for e.g. /.well-known/ard.json.
+	if isFilePath(r.URL.Path) {
+		http.NotFound(w, r)
+		return
+	}
+
 	// Fallback to index.html for SPA routing (except for /api and /results)
 	if !strings.HasPrefix(r.URL.Path, "/api") && !strings.HasPrefix(r.URL.Path, "/results") {
 		indexPath := filepath.Join(staticDir, "index.html")
@@ -1065,29 +1098,30 @@ func spaHandler(w http.ResponseWriter, r *http.Request) {
 	http.NotFound(w, r)
 }
 
+// isFilePath reports whether a URL path asks for a file rather than a page of
+// the app: page paths such as /stats have no file extension.
+func isFilePath(urlPath string) bool {
+	return strings.HasPrefix(urlPath, "/.well-known/") || filepath.Ext(urlPath) != ""
+}
+
 // proxySpotify forwards a GET to the Spotify API with the stored token.
 func proxySpotify(w http.ResponseWriter, apiURL, label string) {
-	token, err := getValidToken()
-	if err != nil {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "no valid token available"})
+	status, body, err := spotifyGet(context.Background(), apiURL)
+	if errors.Is(err, errNoToken) {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": err.Error()})
 		return
 	}
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, apiURL, nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
 	}
-	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode == 429 {
+	if status == 429 {
 		notifyDiscordRateLimit()
-	} else if resp.StatusCode >= 400 {
-		notifyDiscordError(label, resp.StatusCode, string(body))
+	} else if status >= 400 {
+		notifyDiscordError(label, status, string(body))
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(resp.StatusCode)
+	w.WriteHeader(status)
 	w.Write(body)
 }
 
