@@ -136,7 +136,7 @@ func main() {
 	// Chrome Private Prefetch Proxy traffic advice
 	http.HandleFunc("/.well-known/traffic-advice", trafficAdviceHandler)
 
-	http.HandleFunc("/impressum", imprintPageHandler)
+	http.HandleFunc("/imprint", imprintPageHandler)
 
 	// static files - serve built React app from web/dist with SPA fallback
 	http.HandleFunc("/", spaHandler)
@@ -853,8 +853,8 @@ func albumTracksHandler(w http.ResponseWriter, r *http.Request) {
 	serveAlbumTracks(w, id)
 }
 
-// configHandler exposes small runtime config values from env: the share link and
-// whether there is an imprint to link to
+// configHandler exposes small runtime config values from env: the share link,
+// whether there is an imprint to link to and the public Turnstile key for it
 func configHandler(w http.ResponseWriter, r *http.Request) {
 	share := os.Getenv("SHARE_URL")
 	if share == "" {
@@ -862,8 +862,9 @@ func configHandler(w http.ResponseWriter, r *http.Request) {
 		share = ""
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"share_url": share,
-		"imprint":   loadImprint().complete(),
+		"share_url":          share,
+		"imprint":            len(imprintMissing()) == 0,
+		"turnstile_site_key": loadTurnstile().siteKey,
 	})
 }
 

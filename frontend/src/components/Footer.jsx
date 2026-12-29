@@ -30,7 +30,7 @@ function Footer() {
         <div className="footer-links">
           <a href="/stats" className="footer-link">Statistics</a>
           <a href="/privacy" className="footer-link">Privacy Policy</a>
-          {hasImprint && <a href="/impressum" className="footer-link">Impressum</a>}
+          {hasImprint && <a href="/imprint" className="footer-link">Imprint</a>}
         </div>
         <div className="footer-version">
           <span className="version-label">Version:</span>{' '}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -48,38 +49,53 @@ func (i imprint) missing() []string {
 	return keys
 }
 
-// complete reports whether the page can be shown. An incomplete imprint is not
-// shown at all, so a typo in a variable name can't publish half of it.
-func (i imprint) complete() bool { return len(i.missing()) == 0 }
+// imprintMissing lists the variables that keep the page off. An incomplete
+// imprint is not shown at all, so a typo in a name can't publish half of it.
+func imprintMissing() []string {
+	return append(loadImprint().missing(), loadTurnstile().missing()...)
+}
 
 // logImprintStatus tells the operator at startup why the page is not shown.
 func logImprintStatus() {
-	if missing := loadImprint().missing(); len(missing) > 0 {
-		log.Printf("Impressum page is off, not set: %s", strings.Join(missing, ", "))
+	if missing := imprintMissing(); len(missing) > 0 {
+		log.Printf("Imprint page is off, not set: %s", strings.Join(missing, ", "))
 	}
 }
 
-// imprintHeader must be sent by the page that shows the details.
-const imprintHeader = "X-Imprint-Request"
+const (
+	imprintHeader   = "X-Imprint-Request" // must be sent by the page that shows the details
+	turnstileHeader = "X-Turnstile-Token" // the visitor's Turnstile token
+)
 
 // imprintHandler returns the operator's details, or 404 if they are incomplete.
 // To make harvesting harder, the HTML of the page doesn't contain them, and this
 // endpoint only answers requests with imprintHeader, so a crawler that follows
-// the URL gets nothing. This stops simple bots only, not ones that run the page
-// in a browser. It must never become a hurdle for people: an Impressum has to be
-// easy to reach. It is not wrapped in cors, so other websites can't read it.
+// the URL gets nothing. With Turnstile keys set, the visitor's browser also has
+// to pass that check, against bots that run the page in a browser. It is not
+// wrapped in cors, so other websites can't read it.
 func imprintHandler(w http.ResponseWriter, r *http.Request) {
 	setNoIndex(w)
 	w.Header().Set("Cache-Control", "no-store")
-	i := loadImprint()
-	if r.Header.Get(imprintHeader) == "" || !i.complete() {
+	if r.Header.Get(imprintHeader) == "" || len(imprintMissing()) > 0 {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
 		return
 	}
-	writeJSON(w, http.StatusOK, i)
+	if ts := loadTurnstile(); ts.enabled() {
+		err := ts.verify(r.Context(), r.Header.Get(turnstileHeader))
+		if errors.Is(err, errTurnstileRejected) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "bot check not passed"})
+			return
+		}
+		if err != nil {
+			log.Printf("Imprint: Turnstile check failed: %v", err)
+			writeJSON(w, http.StatusBadGateway, map[string]string{"error": "bot check unavailable"})
+			return
+		}
+	}
+	writeJSON(w, http.StatusOK, loadImprint())
 }
 
-// imprintPageHandler serves the app for /impressum, but keeps the page with the
+// imprintPageHandler serves the app for /imprint, but keeps the page with the
 // operator's home address out of search results.
 func imprintPageHandler(w http.ResponseWriter, r *http.Request) {
 	setNoIndex(w)

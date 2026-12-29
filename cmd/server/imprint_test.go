@@ -13,6 +13,7 @@ func setImprintEnv(t *testing.T, values map[string]string) {
 	for _, key := range []string{
 		"IMPRINT_NAME", "IMPRINT_STREET", "IMPRINT_CITY", "IMPRINT_COUNTRY",
 		"IMPRINT_EMAIL", "IMPRINT_PHONE", "IMPRINT_VAT_ID",
+		"TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY",
 	} {
 		t.Setenv(key, values[key])
 	}

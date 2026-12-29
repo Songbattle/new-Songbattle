@@ -266,7 +266,7 @@ function App() {
   }
 
   // Legal notice of the operator
-  if (window.location.pathname === '/impressum') {
+  if (window.location.pathname === '/imprint') {
     return (
       <div className="full-page">
         <Imprint />

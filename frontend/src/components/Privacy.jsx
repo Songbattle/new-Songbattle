@@ -3,7 +3,7 @@ function Privacy() {
     <div className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-date">Last updated: December 28, 2026</p>
+        <p className="privacy-date">Last updated: December 29, 2026</p>
         
         <section className="privacy-section">
           <h2>Data Collection</h2>
@@ -159,6 +159,29 @@ function Privacy() {
               Cloudflare's Privacy Policy
             </a>{' '}
             for more information about their data handling practices.
+          </p>
+        </section>
+
+        <section className="privacy-section">
+          <h2>Bot Check on the Imprint Page</h2>
+          <p>
+            To protect the operator's contact details from automated collection, the
+            imprint page can use Cloudflare Turnstile. When you open that page, a
+            script from challenges.cloudflare.com checks whether you are a bot. For
+            this, Cloudflare processes technical data such as your IP address, TLS
+            fingerprint, and browser type, and also uses it to improve its bot
+            detection. Our server only sends Cloudflare the result code of the check
+            to confirm it. Turnstile is not loaded on any other page. Please refer to
+            Cloudflare's{' '}
+            <a
+              href="https://www.cloudflare.com/turnstile-privacy-policy/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="privacy-link"
+            >
+              Turnstile Privacy Addendum
+            </a>{' '}
+            for more information.
           </p>
         </section>
 

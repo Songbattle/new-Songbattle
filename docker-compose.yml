@@ -24,7 +24,7 @@ services:
       # Optional: Discord webhook for token/rate-limit/image notifications
       - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
 
-      # Impressum page (/impressum), only shown when name, street, city and email are set
+      # Imprint page (/imprint), only shown when name, street, city and email are set
       - IMPRINT_NAME=${IMPRINT_NAME:-}
       - IMPRINT_STREET=${IMPRINT_STREET:-}
       - IMPRINT_CITY=${IMPRINT_CITY:-}
@@ -32,6 +32,9 @@ services:
       - IMPRINT_EMAIL=${IMPRINT_EMAIL:-}
       - IMPRINT_PHONE=${IMPRINT_PHONE:-}
       - IMPRINT_VAT_ID=${IMPRINT_VAT_ID:-}
+      # Optional: Cloudflare Turnstile bot check in front of the imprint details
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
 
       # Optional: Custom share URL for results
       - SHARE_URL=${SHARE_URL:-}
