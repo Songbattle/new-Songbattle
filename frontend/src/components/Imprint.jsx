@@ -48,6 +48,7 @@ function Imprint() {
         if (cancelled) return
         const id = turnstile.render(widgetRef.current, {
           sitekey: cfg.turnstile_site_key,
+          action: 'imprint', // the server only accepts tokens with this action
           theme: 'dark',
           appearance: 'interaction-only', // stays invisible unless a click is needed
           'refresh-expired': 'never', // the token is used right away

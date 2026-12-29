@@ -59,5 +59,6 @@ details after a check in the visitor's browser, which usually needs no click:
    TURNSTILE_SECRET_KEY=...
    ```
 
-If only one key is set, the page stays off. Without keys there is no check. Don't put further hurdles
+The check also needs `PUBLIC_URL`: the server only accepts checks done on that hostname. If one of the
+three is missing, the page stays off. Without keys there is no check. Don't put further hurdles
 in front of the page: an Impressum has to be easy to reach.

@@ -14,6 +14,7 @@ func TestImprintBehindTurnstile(t *testing.T) {
 	})
 	t.Setenv("TURNSTILE_SITE_KEY", "site")
 	t.Setenv("TURNSTILE_SECRET_KEY", "secret")
+	t.Setenv("PUBLIC_URL", "https://songbattle.example")
 
 	verify := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.FormValue("secret") != "secret" {
@@ -24,7 +25,11 @@ func TestImprintBehindTurnstile(t *testing.T) {
 		}
 		switch r.FormValue("response") {
 		case "good":
-			w.Write([]byte(`{"success":true,"error-codes":[]}`))
+			w.Write([]byte(`{"success":true,"error-codes":[],"action":"imprint","hostname":"songbattle.example"}`))
+		case "other action":
+			w.Write([]byte(`{"success":true,"error-codes":[],"action":"login","hostname":"songbattle.example"}`))
+		case "other host":
+			w.Write([]byte(`{"success":true,"error-codes":[],"action":"imprint","hostname":"localhost"}`))
 		case "misconfigured":
 			w.Write([]byte(`{"success":false,"error-codes":["invalid-input-secret"]}`))
 		case "broken":
@@ -42,6 +47,8 @@ func TestImprintBehindTurnstile(t *testing.T) {
 		"good":                    http.StatusOK,
 		"":                        http.StatusForbidden,
 		"bad":                     http.StatusForbidden,
+		"other action":            http.StatusForbidden,
+		"other host":              http.StatusForbidden,
 		strings.Repeat("x", 3000): http.StatusForbidden,
 		"misconfigured":           http.StatusBadGateway,
 		"broken":                  http.StatusBadGateway,
@@ -58,14 +65,18 @@ func TestImprintBehindTurnstile(t *testing.T) {
 		}
 	}
 
-	// A forgotten key must not turn the check off
-	t.Setenv("TURNSTILE_SECRET_KEY", "")
-	if configHasImprint(t) {
-		t.Error("imprint is on although a Turnstile key is missing")
-	}
-	rec := httptest.NewRecorder()
-	imprintHandler(rec, imprintRequest())
-	if rec.Code != http.StatusNotFound {
-		t.Errorf("missing key: status = %d, want 404", rec.Code)
+	// A forgotten variable must not turn the check off
+	for _, key := range []string{"TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY", "PUBLIC_URL"} {
+		t.Run("missing "+key, func(t *testing.T) {
+			t.Setenv(key, "")
+			if configHasImprint(t) {
+				t.Error("imprint is announced")
+			}
+			rec := httptest.NewRecorder()
+			imprintHandler(rec, imprintRequest())
+			if rec.Code != http.StatusNotFound {
+				t.Errorf("status = %d, want 404", rec.Code)
+			}
+		})
 	}
 }
