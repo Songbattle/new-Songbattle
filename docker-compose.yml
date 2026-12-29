@@ -3,7 +3,7 @@ version: '3.8'
 services:
   songbattle:
     build: .
-    image: ghcr.io/t0biii/songbattle:latest
+    image: ghcr.io/songbattle/new-songbattle:latest
     container_name: songbattle
     ports:
       # Only reachable from the host itself; public traffic comes in through cloudflared
@@ -44,9 +44,9 @@ services:
       - UPLOAD_CLEANUP_INTERVAL_HOURS=${UPLOAD_CLEANUP_INTERVAL_HOURS:-24}
     volumes:
       # Persist generated result images across container restarts
-      - songbattle-results:/app/web/results
-      # Persist Spotify tokens across container restarts
-      - songbattle-data:/app/data
+      - ./results:/app/web/results
+      # Persist Spotify tokens, stats and admin settings across container restarts
+      - ./data:/app/data
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/api/config"]
@@ -60,14 +60,9 @@ services:
     container_name: songbattle-cloudflared
     command: tunnel --no-autoupdate run
     environment:
-      # Required: token of the tunnel, from the Cloudflare dashboard
-      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env, see README.md}
+      # Required: token of the tunnel, from the Cloudflare dashboard.
+      # The tunnel's published application must point to http://songbattle:8080
+      - TUNNEL_TOKEN=${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
     depends_on:
       - songbattle
     restart: unless-stopped
-
-volumes:
-  songbattle-results:
-    driver: local
-  songbattle-data:
-    driver: local

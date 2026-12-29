@@ -116,7 +116,7 @@ Admin endpoints: `GET /auth/discord/login`, `GET /auth/discord/callback`, `POST 
 - **Persistent Storage**: The token is stored in `./data/spotify_token.json` and persists across Docker restarts
 - **Auto-Refresh**: The token is automatically renewed 5 minutes before expiration
 - **Background Process**: A background routine checks the token every minute and refreshes it when needed
-- **Docker Volume**: The token file is persisted in the `songbattle-data` volume
+- **Docker**: `docker-compose.yml` mounts `./data` next to it into the container, so the token file stays on the host
 - A valid token is automatically used for every API request
 
 ### Startup Behavior
@@ -153,7 +153,7 @@ Additionally, Discord notifications are sent for:
 - `/login` and `/admin-callback` require a Discord admin session; both OAuth flows use a `state` parameter
 - Admin sessions are HMAC-signed, HttpOnly, SameSite=Lax cookies valid for 12 hours
 - The token is stored in `./data/spotify_token.json` with restricted file permissions (0600)
-- The token file is persisted in a Docker volume and survives container restarts
+- The token file is persisted in `./data` on the host and survives container restarts
 - The refresh token allows automatic token renewal without requiring re-authentication
 - **One-time setup**: After the initial login, the token is automatically maintained indefinitely
 
