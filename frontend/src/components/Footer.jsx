@@ -3,9 +3,11 @@ import api from '../utils/api'
 
 function Footer() {
   const [version, setVersion] = useState(null)
+  const [hasImprint, setHasImprint] = useState(false)
 
   useEffect(() => {
     loadVersion()
+    api('/api/config').then((cfg) => setHasImprint(cfg?.imprint === true))
   }, [])
 
   const loadVersion = async () => {
@@ -28,6 +30,7 @@ function Footer() {
         <div className="footer-links">
           <a href="/stats" className="footer-link">Statistics</a>
           <a href="/privacy" className="footer-link">Privacy Policy</a>
+          {hasImprint && <a href="/impressum" className="footer-link">Impressum</a>}
         </div>
         <div className="footer-version">
           <span className="version-label">Version:</span>{' '}

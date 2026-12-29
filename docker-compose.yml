@@ -24,6 +24,15 @@ services:
       # Optional: Discord webhook for token/rate-limit/image notifications
       - DISCORD_WEBHOOK_URL=${DISCORD_WEBHOOK_URL:-}
 
+      # Impressum page (/impressum), only shown when name, street, city and email are set
+      - IMPRINT_NAME=${IMPRINT_NAME:-}
+      - IMPRINT_STREET=${IMPRINT_STREET:-}
+      - IMPRINT_CITY=${IMPRINT_CITY:-}
+      - IMPRINT_COUNTRY=${IMPRINT_COUNTRY:-}
+      - IMPRINT_EMAIL=${IMPRINT_EMAIL:-}
+      - IMPRINT_PHONE=${IMPRINT_PHONE:-}
+      - IMPRINT_VAT_ID=${IMPRINT_VAT_ID:-}
+
       # Optional: Custom share URL for results
       - SHARE_URL=${SHARE_URL:-}
       

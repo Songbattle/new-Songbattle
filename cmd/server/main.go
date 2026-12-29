@@ -44,6 +44,7 @@ func main() {
 	spotifyClientSecret = os.Getenv("SPOTIFY_CLIENT_SECRET")
 	discordWebhookURL = os.Getenv("DISCORD_WEBHOOK_URL")
 	initAdminConfig()
+	logImprintStatus()
 	// Load persisted token if available
 	if err := loadTokenFromFile(); err != nil {
 		log.Printf("Warning: could not load token from file: %v", err)
@@ -124,6 +125,7 @@ func main() {
 	http.HandleFunc("/api/stats", cors(statsHandler))
 	http.HandleFunc("/api/banner", cors(bannerHandler))
 	http.HandleFunc("/api/daily", cors(dailyHandler))
+	http.HandleFunc("/api/imprint", imprintHandler)
 
 	// serve result images (single files only, no listing)
 	http.Handle("/results/", resultsHandler("./web/results"))
@@ -133,6 +135,8 @@ func main() {
 
 	// Chrome Private Prefetch Proxy traffic advice
 	http.HandleFunc("/.well-known/traffic-advice", trafficAdviceHandler)
+
+	http.HandleFunc("/impressum", imprintPageHandler)
 
 	// static files - serve built React app from web/dist with SPA fallback
 	http.HandleFunc("/", spaHandler)
@@ -849,14 +853,18 @@ func albumTracksHandler(w http.ResponseWriter, r *http.Request) {
 	serveAlbumTracks(w, id)
 }
 
-// configHandler exposes small runtime config values (e.g. share link) from env
+// configHandler exposes small runtime config values from env: the share link and
+// whether there is an imprint to link to
 func configHandler(w http.ResponseWriter, r *http.Request) {
 	share := os.Getenv("SHARE_URL")
 	if share == "" {
 		// provide empty string instead of null for JS friendliness
 		share = ""
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"share_url": share})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"share_url": share,
+		"imprint":   loadImprint().complete(),
+	})
 }
 
 // versionHandler returns build version information
