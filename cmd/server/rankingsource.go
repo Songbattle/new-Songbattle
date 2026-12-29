@@ -63,6 +63,7 @@ func cachedRankingSource(id string) (*rankingSource, bool) {
 	if !ok || time.Now().After(e.expires) {
 		return nil, false
 	}
+	albumCache.countHit()
 	return e.src, true
 }
 

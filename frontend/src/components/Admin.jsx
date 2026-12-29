@@ -1,4 +1,5 @@
 import BannerSettings from './BannerSettings'
+import CacheStats from './CacheStats'
 import DailySettings from './DailySettings'
 import { useEffect, useState, useCallback } from 'react'
 import FeaturedArtists from './FeaturedArtists'
@@ -200,6 +201,8 @@ function Admin() {
                 </>
               )}
             </section>
+
+            <CacheStats />
 
             <FeaturedArtists />
           </>

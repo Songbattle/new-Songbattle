@@ -36,6 +36,11 @@ func spotifyGet(ctx context.Context, apiURL string) (status int, body []byte, er
 		return 0, nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	if cacheable {
+		albumCache.countRequest()
+	} else {
+		otherSpotifyRequests.Add(1)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return 0, nil, err

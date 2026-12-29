@@ -91,6 +91,9 @@ After signing in with an allowlisted Discord account, the admin page shows:
   `GET`/`POST`/`PATCH`/`DELETE /api/admin/banner`)
 - **Battle of the day**: turns the daily album suggestion on the start page on or off (on by default; stored in
   `data/daily.json`, `GET`/`PUT /api/admin/daily`)
+- **Spotify cache**: how many album and search requests were answered from memory, how many went to Spotify and
+  how many entries are stored now (`GET /api/admin/cache`). These are plain counts in memory, without any
+  information about visitors, and start at 0 whenever the server restarts
 - **Refresh token now**: refreshes the access token with the stored refresh token
 - **Reconnect Spotify account**: runs the Spotify OAuth flow again and replaces the token
   (locked while the current token still works, unless the refresh token expires within 14 days or its
