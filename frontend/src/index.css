@@ -993,6 +993,21 @@ button.ghost:not(:disabled):hover {
   text-align: left;
 }
 
+@media (max-width: 640px) {
+  .cache-table {
+    font-size: 14px;
+  }
+
+  .cache-table th,
+  .cache-table td {
+    padding-left: 6px;
+  }
+
+  .cache-table thead th {
+    font-size: 11px;
+  }
+}
+
 .banner-row,
 .banner-form {
   display: flex;
