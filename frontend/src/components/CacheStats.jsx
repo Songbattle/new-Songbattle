@@ -65,7 +65,8 @@ function CacheStats() {
           </table>
           <p className="muted">
             Counted since the server started on {new Date(cache.since).toLocaleString()}. Albums are kept for{' '}
-            {cache.albums.hours} h, searches for {cache.searches.hours} h. Another {format(cache.otherRequests)}{' '}
+            {cache.albums.hours} h, searches for {cache.searches.hours} h. Albums loaded in advance for the start page:{' '}
+            {format(cache.preloaded)}. Another {format(cache.otherRequests)}{' '}
             {cache.otherRequests === 1 ? 'request' : 'requests'} went to Spotify for things this cache does not
             cover, such as start page suggestions and further search pages.
           </p>

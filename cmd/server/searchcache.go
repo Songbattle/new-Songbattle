@@ -54,6 +54,14 @@ func (c *responseCache) get(key string) ([]byte, bool) {
 	return e.body, true
 }
 
+// has reports whether key is fresh, without counting it as an answer.
+func (c *responseCache) has(key string, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.entries[key]
+	return ok && !now.After(e.expires)
+}
+
 // countHit counts an answer that was built from data of this cache.
 func (c *responseCache) countHit() {
 	c.mu.Lock()

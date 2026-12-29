@@ -82,7 +82,7 @@ func loadRankingSource(id string) (*rankingSource, error) {
 	if spotifyClientID == "" || spotifyClientSecret == "" {
 		src = mockRankingSource(id)
 	} else {
-		src, err = fetchAlbumSource(id)
+		src, err = fetchAlbumSource(id, "/api/generate-image")
 	}
 	if err != nil {
 		return nil, err
@@ -128,7 +128,9 @@ type spotifyTrack struct {
 	Name string `json:"name"`
 }
 
-func fetchAlbumSource(id string) (*rankingSource, error) {
+// fetchAlbumSource loads an album with all its tracks. label tells the admin in
+// error messages what the album was needed for.
+func fetchAlbumSource(id, label string) (*rankingSource, error) {
 	var album struct {
 		Name    string         `json:"name"`
 		Images  []spotifyImage `json:"images"`
@@ -140,7 +142,7 @@ func fetchAlbumSource(id string) (*rankingSource, error) {
 			Next  string         `json:"next"`
 		} `json:"tracks"`
 	}
-	if err := spotifyGetJSON(spotifyAlbumURL(id), "/api/generate-image (album)", &album); err != nil {
+	if err := spotifyGetJSON(spotifyAlbumURL(id), label+" (album)", &album); err != nil {
 		return nil, err
 	}
 
@@ -168,7 +170,7 @@ func fetchAlbumSource(id string) (*rankingSource, error) {
 			Items []spotifyTrack `json:"items"`
 			Next  string         `json:"next"`
 		}
-		if err := spotifyGetJSON(next, "/api/generate-image (album tracks)", &p); err != nil {
+		if err := spotifyGetJSON(next, label+" (album tracks)", &p); err != nil {
 			return nil, err
 		}
 		for _, t := range p.Items {

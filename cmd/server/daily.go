@@ -192,6 +192,7 @@ func dailyHandler(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "battle of the day not available"})
 		return
 	}
+	startPagePreloader.preload(now, album.ID)
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"album": album,
 		"next":  nextDaily(now).UTC().Format(time.RFC3339),

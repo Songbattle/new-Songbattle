@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import SharePanel from './SharePanel'
 
 function Results({ tracks, albumName, shareUrl, album }) {
   // Album artist, used for the download/share file name
@@ -17,7 +18,6 @@ function Results({ tracks, albumName, shareUrl, album }) {
     return `${safe || 'Ranking'} (Songbattle).png`
   })()
   const [imageUrl, setImageUrl] = useState(null)
-  const [uploadedUrl, setUploadedUrl] = useState(null)
   const [pageUrl, setPageUrl] = useState(null)
   const [rankedItems, setRankedItems] = useState([])
   const [imageState, setImageState] = useState('loading') // loading | ready | failed
@@ -62,7 +62,6 @@ function Results({ tracks, albumName, shareUrl, album }) {
       if (resp.ok) {
         const data = await resp.json()
         if (data.url) {
-          setUploadedUrl(data.url)
           setImageUrl(data.url)
           if (data.page) setPageUrl(data.page)
           return
@@ -75,102 +74,14 @@ function Results({ tracks, albumName, shareUrl, album }) {
     }
   }
 
-  const handleOpenImage = () => {
-    if (imageUrl) window.open(imageUrl, '_blank')
-  }
-
-  const handleDownloadImage = () => {
-    if (!imageUrl) return
-    const a = document.createElement('a')
-    a.href = imageUrl
-    a.download = imageFileName
-    document.body.appendChild(a)
-    a.click()
-    a.remove()
-  }
-
   const pageLink = pageUrl ? window.location.origin + pageUrl : ''
 
-  const handleCopyLink = async () => {
-    let linkToCopy = pageLink || imageUrl || shareUrl || window.location.href
-    // Convert relative URL to absolute for sharing
-    if (linkToCopy.startsWith('/')) {
-      linkToCopy = window.location.origin + linkToCopy
-    }
-    try {
-      await navigator.clipboard.writeText(linkToCopy)
-      alert('Link copied to clipboard')
-    } catch (e) {
-      alert('Copy failed')
-    }
-  }
-
-  const handleWebShare = async () => {
-    if (navigator.share) {
-      let shareFile = null
-      let shareText = `I ranked the songs in "${albumName}" by their awesomeness! 🎵`
-      
-      // Try to use the generated image if available
-      try {
-        if (uploadedUrl && uploadedUrl.startsWith('/')) {
-          // Try to fetch and share the image file
-          const imgResponse = await fetch(window.location.origin + uploadedUrl)
-          if (imgResponse.ok) {
-            const blob = await imgResponse.blob()
-            shareFile = new File([blob], imageFileName, { type: 'image/png' })
-          }
-        }
-      } catch (e) {
-        console.log('Could not fetch image for sharing')
-      }
-
-      try {
-        const shareData = {
-          title: 'Songbattle Results',
-          text: shareText,
-          url: pageLink || shareUrl || window.location.origin,
-        }
-        
-        // Add image if we managed to fetch it
-        if (shareFile && navigator.canShare && navigator.canShare({ files: [shareFile] })) {
-          shareData.files = [shareFile]
-        }
-        
-        await navigator.share(shareData)
-      } catch (e) {
-        if (e.name !== 'AbortError') {
-          alert('Share failed')
-        }
-      }
-    } else {
-      alert('Web Share not supported in this browser')
-    }
-  }
-
-
-
-  const openShareWindow = (url) => {
-    window.open(url, '_blank', 'noopener,noreferrer,width=640,height=560')
-  }
-
   const shareText = `I ranked the songs in "${albumName}" by their awesomeness! 🎵`
-  const enc = encodeURIComponent
   // Social intents can't attach files. The share page (/r/...) carries Open Graph
   // tags, so Bluesky, X, WhatsApp etc. show the ranking image as the link preview.
   // It must be the only link in the text: Bluesky builds the card from the first link.
   const imageLink = imageUrl ? (imageUrl.startsWith('/') ? window.location.origin + imageUrl : imageUrl) : ''
   const link = pageLink || imageLink || shareUrl || window.location.origin
-  const textWithLink = `${shareText}\n${link}`
-  const socialLinks = [
-    { name: 'WhatsApp', url: `https://wa.me/?text=${enc(textWithLink)}` },
-    { name: 'Telegram', url: `https://t.me/share/url?url=${enc(link)}&text=${enc(shareText)}` },
-    { name: 'X / Twitter', url: `https://twitter.com/intent/tweet?text=${enc(shareText)}&url=${enc(link)}` },
-    { name: 'Reddit', url: `https://www.reddit.com/submit?url=${enc(link)}&title=${enc(shareText)}` },
-    { name: 'LinkedIn', url: `https://www.linkedin.com/sharing/share-offsite/?url=${enc(link)}` },
-    { name: 'Bluesky', url: `https://bsky.app/intent/compose?text=${enc(textWithLink)}` },
-    { name: 'Threads', url: `https://www.threads.net/intent/post?text=${enc(textWithLink)}` },
-    { name: 'E-Mail', url: `mailto:?subject=${enc('Songbattle Results')}&body=${enc(textWithLink)}`, mail: true },
-  ]
 
   const textResults = (
     <ol className="results-list">
@@ -184,23 +95,29 @@ function Results({ tracks, albumName, shareUrl, album }) {
     <div style={{ marginTop: '14px' }}>
       <div className="card results">
         <h3>Your ranking</h3>
-        {imageState !== 'failed' && (
-          <div className={`result-image-wrap ${imageState === 'ready' ? 'ready' : ''}`}>
-            {imageState === 'loading' && <div className="result-image-loading">Creating your ranking image…</div>}
-            {imageUrl && (
-              <button type="button" className="result-image-button" onClick={() => setZoomed(true)} title="Enlarge">
-                <img
-                  className="result-image"
-                  src={imageUrl}
-                  alt={`My favorite ranking for ${albumName}: ${rankedItems.map((it) => `${it.rank}. ${it.name}`).join(', ')}`}
-                  onLoad={() => setImageState('ready')}
-                  onError={() => setImageState('failed')}
-                />
-              </button>
-            )}
-          </div>
-        )}
-        {imageState === 'failed' && textResults}
+        <div className="results-layout">
+          {imageState !== 'failed' && (
+            <div className={`result-image-wrap ${imageState === 'ready' ? 'ready' : ''}`}>
+              {imageState === 'loading' && <div className="result-image-loading">Creating your ranking image…</div>}
+              {imageUrl && (
+                <button type="button" className="result-image-button" onClick={() => setZoomed(true)} title="Enlarge">
+                  <img
+                    className="result-image"
+                    src={imageUrl}
+                    alt={`My favorite ranking for ${albumName}: ${rankedItems.map((it) => `${it.rank}. ${it.name}`).join(', ')}`}
+                    onLoad={() => setImageState('ready')}
+                    onError={() => setImageState('failed')}
+                  />
+                </button>
+              )}
+            </div>
+          )}
+          {imageState === 'failed' && textResults}
+
+          {imageState !== 'loading' && (
+            <SharePanel imageUrl={imageState === 'ready' ? imageUrl : null} imageFileName={imageFileName} shareText={shareText} link={link} />
+          )}
+        </div>
 
         {zoomed && imageUrl && (
           <div className="result-lightbox" role="dialog" aria-modal="true" onClick={() => setZoomed(false)}>
@@ -210,36 +127,6 @@ function Results({ tracks, albumName, shareUrl, album }) {
             </button>
           </div>
         )}
-
-        <div className="share-area">
-          {imageUrl && (
-            <>
-              <button className="ghost" onClick={handleDownloadImage}>
-                Download image
-              </button>
-              <button className="ghost" onClick={handleOpenImage}>
-                Open image
-              </button>
-            </>
-          )}
-          <button className="ghost" onClick={handleCopyLink}>
-            Copy link
-          </button>
-          <button className="ghost" onClick={handleWebShare}>
-            Share with image
-          </button>
-        </div>
-        <div className="share-area">
-          {socialLinks.map((s) => (
-            <button
-              key={s.name}
-              className="ghost"
-              onClick={() => (s.mail ? (window.location.href = s.url) : openShareWindow(s.url))}
-            >
-              {s.name}
-            </button>
-          ))}
-        </div>
       </div>
     </div>
   )

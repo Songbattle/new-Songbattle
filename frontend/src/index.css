@@ -328,17 +328,6 @@ input[type='text']::placeholder {
   padding: 8px;
 }
 
-.share-area {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.share-area button {
-  margin: 0;
-}
-
 @media (max-width: 1100px) {
   .grid {
     grid-template-columns: 1fr 1fr;
@@ -1476,4 +1465,196 @@ button.ghost:not(:disabled):hover {
   .daily-start {
     width: 100%;
   }
+}
+
+/* Result page: ranking image with the share panel beside it, below it on small screens */
+.results-layout {
+  display: grid;
+  gap: 20px;
+  padding-bottom: 8px;
+}
+
+.results-layout > * {
+  min-width: 0;
+}
+
+.results-layout .result-image-wrap {
+  width: 100%;
+  margin: 4px auto 0;
+}
+
+.share-panel {
+  width: 100%;
+  max-width: 540px;
+  margin: 0 auto;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.share-panel h4 {
+  margin: 0 0 14px;
+  font-size: 18px;
+}
+
+.share-icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.share-main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  margin: 0 0 10px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #04210a;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.share-tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.share-tools > * {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 64px;
+  margin: 0;
+  padding: 10px 2px;
+  border: none;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--white);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.share-tools > :not(:disabled):hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+a.share-main:hover {
+  filter: brightness(1.08);
+}
+
+.share-panel a:focus-visible,
+.share-panel button:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}
+
+.share-status {
+  margin: 0;
+  font-size: 13px;
+  color: #ffb4a9;
+  overflow-wrap: anywhere;
+}
+
+.share-status:not(:empty) {
+  margin-top: 10px;
+}
+
+.share-status:has(.share-sr-only) {
+  margin-top: 0;
+}
+
+.share-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.share-label {
+  margin: 20px 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.share-networks {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share-networks a {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  border-radius: 12px;
+  color: var(--white);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.share-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #334155;
+  color: #fff;
+  transition: transform 0.15s;
+}
+
+.share-networks a:hover .share-badge {
+  transform: translateY(-2px);
+}
+
+.share-badge.whatsapp { background: #128c4a; }
+.share-badge.telegram { background: #1f8fce; }
+.share-badge.x,
+.share-badge.threads { background: #000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); }
+.share-badge.bluesky { background: #0a7aff; }
+.share-badge.reddit { background: #e03d00; }
+.share-badge.linkedin { background: #0a66c2; }
+
+@media (min-width: 880px) {
+  .results-layout {
+    grid-template-columns: minmax(0, 540px) 320px;
+    justify-content: center;
+    align-items: start;
+    gap: 28px;
+  }
+
+  /* Long rankings: keep the panel in view while scrolling */
+  .share-panel {
+    margin-top: 4px;
+    position: sticky;
+    top: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .share-badge { transition: none; }
+  .share-networks a:hover .share-badge { transform: none; }
 }

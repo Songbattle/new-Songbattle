@@ -48,8 +48,10 @@ func adminCacheHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"since": cacheStatsSince.UTC().Format(time.RFC3339),
 		// Long albums have extra entries for further track pages: count albums only
-		"albums":        albumCache.stats(now, func(key string) bool { return !strings.Contains(key, "/tracks") }),
-		"searches":      albumSearchCache.stats(now, func(string) bool { return true }),
+		"albums":   albumCache.stats(now, func(key string) bool { return !strings.Contains(key, "/tracks") }),
+		"searches": albumSearchCache.stats(now, func(string) bool { return true }),
+		// Albums loaded before anyone opened them; their requests are in "albums"
+		"preloaded":     startPagePreloader.loaded.Load(),
 		"otherRequests": otherSpotifyRequests.Load(),
 	})
 }
