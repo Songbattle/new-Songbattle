@@ -63,7 +63,7 @@ docker compose config   # shows the merged result, including the secrets from .e
 docker compose up -d
 ```
 
-Every push to `main` builds the image `ghcr.io/songbattle/new-songbattle:latest`. To update by hand:
+Every push to `main` builds the image `ghcr.io/songbattle/new-songbattle:latest`. To update:
 
 ```bash
 git pull
@@ -71,12 +71,10 @@ docker compose pull
 docker compose up -d
 ```
 
-The label in the example lets [Watchtower](https://github.com/nicholas-fedor/watchtower) do this for
-the image. It only replaces the image: when a release changes `docker-compose.yml`, for example to
-pass on a new variable, run the commands above once.
-
-Watchtower can only update an image that was pulled. After a local `docker compose build`, run
-`docker compose pull` and `docker compose up -d` to go back to the published one.
+With the labels in the example, [Watchtower](https://github.com/nicholas-fedor/watchtower) only
+reports a new image and leaves the container alone. Watchtower needs a
+[notification target](https://watchtower.nickfedor.com/) for that. Run the commands above when you
+want to update.
 
 ## Imprint (Impressum)
 

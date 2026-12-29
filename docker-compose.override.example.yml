@@ -5,5 +5,6 @@
 services:
   songbattle:
     labels:
-      # Lets Watchtower update this container
+      # Watchtower checks for new images and notifies, but does not update
       - "com.centurylinklabs.watchtower.enable=true"
+      - "com.centurylinklabs.watchtower.monitor-only=true"
