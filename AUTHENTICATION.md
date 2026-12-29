@@ -116,7 +116,7 @@ Admin endpoints: `GET /auth/discord/login`, `GET /auth/discord/callback`, `POST 
 - **Persistent Storage**: The token is stored in `./data/spotify_token.json` and persists across Docker restarts
 - **Auto-Refresh**: The token is automatically renewed 5 minutes before expiration
 - **Background Process**: A background routine checks the token every minute and refreshes it when needed
-- **Docker**: `docker-compose.yml` mounts `./data` next to it into the container, so the token file stays on the host
+- **Docker**: `compose.yml` mounts `./data` next to it into the container, so the token file stays on the host
 - A valid token is automatically used for every API request
 
 ### Startup Behavior
