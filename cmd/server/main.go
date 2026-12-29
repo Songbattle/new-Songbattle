@@ -688,6 +688,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, nxt, nil)
 			req.Header.Set("Authorization", "Bearer "+token)
+			otherSpotifyRequests.Add(1)
 			resp, err := http.DefaultClient.Do(req)
 			if err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -710,6 +711,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, prev, nil)
 			req.Header.Set("Authorization", "Bearer "+token)
+			otherSpotifyRequests.Add(1)
 			resp, err := http.DefaultClient.Do(req)
 			if err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -798,6 +800,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 	apiURL := fmt.Sprintf("https://api.spotify.com/v1/search?q=%s&type=%s&limit=%d&offset=%d", urlEncode(q), searchType, limit, offset)
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, apiURL, nil)
 	req.Header.Set("Authorization", "Bearer "+token)
+	albumSearchCache.countRequest()
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})

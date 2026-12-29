@@ -380,6 +380,7 @@ func fetchArtistAlbums(artist featuredArtist) ([]featuredAlbum, error) {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	otherSpotifyRequests.Add(1)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
