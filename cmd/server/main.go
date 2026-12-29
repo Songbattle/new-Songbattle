@@ -1146,6 +1146,13 @@ func spaHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	
+	// A missing file is a real 404. Answering with index.html makes crawlers
+	// take the start page for e.g. /.well-known/ard.json.
+	if isFilePath(r.URL.Path) {
+		http.NotFound(w, r)
+		return
+	}
+
 	// Fallback to index.html for SPA routing (except for /api and /results)
 	if !strings.HasPrefix(r.URL.Path, "/api") && !strings.HasPrefix(r.URL.Path, "/results") {
 		indexPath := filepath.Join(staticDir, "index.html")
@@ -1157,6 +1164,12 @@ func spaHandler(w http.ResponseWriter, r *http.Request) {
 	
 	// If nothing worked, return 404
 	http.NotFound(w, r)
+}
+
+// isFilePath reports whether a URL path asks for a file rather than a page of
+// the app: page paths such as /stats have no file extension.
+func isFilePath(urlPath string) bool {
+	return strings.HasPrefix(urlPath, "/.well-known/") || filepath.Ext(urlPath) != ""
 }
 
 // proxySpotify forwards a GET to the Spotify API with the stored token.

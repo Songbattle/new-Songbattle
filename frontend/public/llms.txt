@@ -1,0 +1,21 @@
+# Songbattle
+
+> Songbattle is a free web app that ranks the songs of a music album. You pick between two tracks at a time, and the app turns your choices into a personal ranking that you can share as an image.
+
+How it works:
+
+1. Pick an album: search Spotify for any album.
+2. Battle it out: choose your favorite in head-to-head duels.
+3. Share your ranking: get your personal track ranking as an image.
+
+No account is needed to play. The app is interactive and needs JavaScript. A ranking shows one person's taste. It is not a chart or a rating by critics.
+
+## Pages
+
+- [Songbattle](/): search for an album and start a battle
+- [Statistics](/stats): how many battles have been finished
+- [Privacy Policy](/privacy): what data is processed and which services are used
+
+## Optional
+
+- [Source code](https://github.com/Songbattle/new-Songbattle): the GitHub repository of the app
