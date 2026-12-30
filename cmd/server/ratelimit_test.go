@@ -99,7 +99,7 @@ func TestRateLimiterRefills(t *testing.T) {
 	}
 	l.sweep(now.Add(30 * time.Second))
 	if len(l.fullAt) != 0 {
-		t.Error("address is kept after all requests are back")
+		t.Error("visitor is kept after all requests are back")
 	}
 }
 
@@ -131,12 +131,23 @@ func TestLimitsFitNormalUse(t *testing.T) {
 }
 
 func TestVisitorKeyGroupsIPv6(t *testing.T) {
-	key := func(s string) netip.Prefix { return visitorKey(netip.MustParseAddr(s)) }
+	key := func(s string) visitorHash { return visitorKey(netip.MustParseAddr(s)) }
 	if key("2001:db8:1:2::1") != key("2001:db8:1:2:ffff::9") {
 		t.Error("addresses of one IPv6 network count separately")
 	}
 	if key("2001:db8:1:2::1") == key("2001:db8:1:3::1") || key("203.0.113.5") == key("203.0.113.6") {
 		t.Error("different visitors share a limit")
+	}
+}
+
+func TestVisitorKeyDependsOnSecret(t *testing.T) {
+	addr := netip.MustParseAddr("203.0.113.5")
+	before := visitorKey(addr)
+	old := visitorHashKey
+	defer func() { visitorHashKey = old }()
+	visitorHashKey = []byte("another start of the server")
+	if visitorKey(addr) == before {
+		t.Error("the hash can be computed without the secret key")
 	}
 }
 

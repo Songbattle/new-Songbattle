@@ -1,6 +1,9 @@
 package main
 
 import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
 	"math"
 	"net/http"
 	"net/netip"
@@ -35,8 +38,8 @@ const (
 	rateLimitError = "too many requests"
 )
 
-// rateLimiter allows every visitor a number of requests. Addresses are only
-// kept in memory, and only until the visitor has all requests back.
+// rateLimiter allows every visitor a number of requests. Visitors are only kept
+// in memory, by visitorKey, and only until they have all requests back.
 type rateLimiter struct {
 	burst    int
 	interval time.Duration
@@ -44,23 +47,37 @@ type rateLimiter struct {
 	mu sync.Mutex
 	// fullAt is when a visitor has all requests back. Every request moves it
 	// back by one interval, which is all there is to count.
-	fullAt map[netip.Prefix]time.Time
+	fullAt map[visitorHash]time.Time
 }
+
+// visitorHash stands for a visitor's address, so that the address itself is not
+// stored.
+type visitorHash [sha256.Size]byte
+
+// visitorHashKey is new on every start and never leaves the memory. Without a
+// secret key, hashing would hide nothing: all IPv4 addresses can be tried out.
+var visitorHashKey = func() []byte {
+	key := make([]byte, 32)
+	rand.Read(key) // never fails, see its documentation
+	return key
+}()
 
 // visitorKey is what a limit applies to. An IPv6 connection usually gets a
 // whole /64 network, so single addresses would be no limit at all.
-func visitorKey(addr netip.Addr) netip.Prefix {
+func visitorKey(addr netip.Addr) visitorHash {
 	bits := 32
 	if addr.Is6() {
 		bits = 64
 	}
 	prefix, _ := addr.Prefix(bits)
-	return prefix
+	mac := hmac.New(sha256.New, visitorHashKey)
+	mac.Write([]byte(prefix.String()))
+	return visitorHash(mac.Sum(nil))
 }
 
 // allow counts a request. If it is over the limit, wait is the time until the
 // next one is allowed.
-func (l *rateLimiter) allow(key netip.Prefix, now time.Time) (wait time.Duration, ok bool) {
+func (l *rateLimiter) allow(key visitorHash, now time.Time) (wait time.Duration, ok bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	fullAt, known := l.fullAt[key]
@@ -72,7 +89,7 @@ func (l *rateLimiter) allow(key netip.Prefix, now time.Time) (wait time.Duration
 		return wait, false
 	}
 	if l.fullAt == nil {
-		l.fullAt = make(map[netip.Prefix]time.Time)
+		l.fullAt = make(map[visitorHash]time.Time)
 	}
 	if !known && len(l.fullAt) >= rateLimitMaxVisitors {
 		for k := range l.fullAt { // any one: map order is random
