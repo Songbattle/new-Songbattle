@@ -83,6 +83,15 @@ function Privacy() {
             security and troubleshooting. This data is not used to identify or track
             individual users.
           </p>
+          <p>
+            To protect the service from overload, our server limits how many
+            requests can be sent from one IP address. It does not store
+            the address itself for this, but a code computed from it with a random
+            secret key (keyed hash) and a time value. Both stay in memory only,
+            usually for a minute or two and at most about six, and are not written
+            to disk or combined with what you searched for or ranked. The key is
+            replaced whenever the server restarts.
+          </p>
         </section>
 
         <section className="privacy-section">

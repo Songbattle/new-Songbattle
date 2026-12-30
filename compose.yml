@@ -34,6 +34,9 @@ services:
       - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
 
+      # Optional: Where the visitor's IP address (CF-Connecting-IP) is accepted from, for the rate limit
+      - TRUSTED_PROXIES=${TRUSTED_PROXIES:-cloudflared}
+
       # Optional: Custom share URL for results
       - SHARE_URL=${SHARE_URL:-}
       
