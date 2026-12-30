@@ -46,7 +46,7 @@ export function CompareInvite({ album, order }) {
       <h3>Compare with a friend</h3>
       <p>
         Send this link to a friend. Once they have ranked the album too, they see where you
-        agree. Your ranking is only stored in the link itself.
+        agree. The link itself holds your ranking, so the comparison needs no account.
       </p>
       <LinkButton
         hash={albumHash(album.id, { vs: encodeRanking(order) })}
