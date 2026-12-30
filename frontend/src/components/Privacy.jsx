@@ -1,6 +1,6 @@
 function Privacy() {
   return (
-    <div className="privacy-page">
+    <main className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
         <p className="privacy-date">Last updated: December 29, 2026</p>
@@ -92,6 +92,15 @@ function Privacy() {
             information such as IP address, request time, and requested URL for
             security and troubleshooting. This data is not used to identify or track
             individual users.
+          </p>
+          <p>
+            To protect the service from overload, our server limits how many
+            requests can be sent from one IP address. It does not store
+            the address itself for this, but a code computed from it with a random
+            secret key (keyed hash) and a time value. Both stay in memory only,
+            usually for a minute or two and at most about six, and are not written
+            to disk or combined with what you searched for or ranked. The key is
+            replaced whenever the server restarts.
           </p>
         </section>
 
@@ -214,7 +223,7 @@ function Privacy() {
           <a href="/" className="ghost">Back to Home</a>
         </div>
       </div>
-    </div>
+    </main>
   )
 }
 

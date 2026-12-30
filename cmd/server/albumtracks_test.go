@@ -30,6 +30,7 @@ func stubSpotify(t *testing.T, handler func(*http.Request) (int, string)) {
 	}
 	clearCaches()
 	t.Cleanup(func() {
+		startPagePreloader.running.Wait() // may still use the stub
 		clearCaches()
 		http.DefaultTransport = oldTransport
 		spotifyClientID, spotifyClientSecret, discordWebhookURL = oldID, oldSecret, oldHook

@@ -380,6 +380,7 @@ func fetchArtistAlbums(artist featuredArtist) ([]featuredAlbum, error) {
 		return nil, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
+	otherSpotifyRequests.Add(1)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return nil, err
@@ -450,11 +451,17 @@ func mockArtistAlbums(artist string) []featuredAlbum {
 // featuredHandler returns the start page suggestions in the format of a search.
 func featuredHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
-	albums, err := featured.suggestions(time.Now(), browserLanguage(r))
+	now := time.Now()
+	albums, err := featured.suggestions(now, browserLanguage(r))
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "cannot load suggestions"})
 		return
 	}
+	ids := make([]string, len(albums))
+	for i, a := range albums {
+		ids[i] = a.ID
+	}
+	startPagePreloader.preload(now, ids...)
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"albums": map[string]interface{}{"items": albums, "total": len(albums)},
 	})

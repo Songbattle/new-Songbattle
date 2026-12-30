@@ -1,4 +1,5 @@
 import BannerSettings from './BannerSettings'
+import CacheStats from './CacheStats'
 import DailySettings from './DailySettings'
 import { useEffect, useState, useCallback } from 'react'
 import FeaturedArtists from './FeaturedArtists'
@@ -104,7 +105,7 @@ function Admin() {
   const token = status?.token
 
   return (
-    <div className="admin-page">
+    <main className="admin-page">
       <div className="admin-container">
         <div className="admin-header">
           <h1>Admin</h1>
@@ -201,11 +202,13 @@ function Admin() {
               )}
             </section>
 
+            <CacheStats />
+
             <FeaturedArtists />
           </>
         )}
       </div>
-    </div>
+    </main>
   )
 }
 

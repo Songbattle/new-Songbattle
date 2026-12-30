@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import api from './utils/api'
+import api, { RATE_LIMITED } from './utils/api'
 import { albumHash, decodeRanking, parseAlbumHash } from './utils/ranking'
 import Header from './components/Header'
 import SearchPanel from './components/SearchPanel'
@@ -157,6 +157,7 @@ function App() {
       return
     }
     const meta = await api(`/api/albums/${id}`)
+    if (meta?.error === RATE_LIMITED) return // the message is already shown
     if (!meta || meta.error || !meta.id) {
       setLoginInfo({ type: 'warning', message: 'Could not load the shared album.' })
       setTimeout(() => setLoginInfo(null), 8000)
@@ -173,6 +174,11 @@ function App() {
     }
     setCurrentAlbum(album)
     const res = await api(`/api/albums/${album.id}/tracks`)
+    if (res.error === RATE_LIMITED) {
+      // Back to the start page, which shows why the album can't be opened now
+      if (currentRef.current === album.id) handleBackToSearch()
+      return
+    }
     const trackList = (res.items || []).filter((t) => t && t.id && t.name)
     
     setTracks(trackList)
@@ -314,7 +320,7 @@ function App() {
       <div className="container">
         <Header tokenStatus={tokenStatus} />
 
-        <div className="centered-content">
+        <main className="centered-content">
           <div>
             {!currentAlbum && <Hero />}
             {!currentAlbum && tokenStatus !== false && <AlbumBanner onSelect={handleSelectAlbum} />}
@@ -361,7 +367,7 @@ function App() {
           </div>
 
           {!currentAlbum && <Sidebar />}
-        </div>
+        </main>
       </div>
       
       <Footer />

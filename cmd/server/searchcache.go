@@ -30,6 +30,10 @@ type responseCache struct {
 
 	mu      sync.Mutex
 	entries map[string]cachedResponse
+
+	// Counted since the server started, for the admin page
+	hits     int // answered from memory
+	requests int // sent to Spotify because nothing fresh was stored
 }
 
 var (
@@ -46,7 +50,30 @@ func (c *responseCache) get(key string) ([]byte, bool) {
 	if !ok || time.Now().After(e.expires) {
 		return nil, false
 	}
+	c.hits++
 	return e.body, true
+}
+
+// has reports whether key is fresh, without counting it as an answer.
+func (c *responseCache) has(key string, now time.Time) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.entries[key]
+	return ok && !now.After(e.expires)
+}
+
+// countHit counts an answer that was built from data of this cache.
+func (c *responseCache) countHit() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.hits++
+}
+
+// countRequest counts a request to Spotify, whether or not it succeeds.
+func (c *responseCache) countRequest() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.requests++
 }
 
 func (c *responseCache) put(key string, body []byte) {
@@ -83,6 +110,7 @@ func (c *responseCache) clear() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.entries = nil
+	c.hits, c.requests = 0, 0
 }
 
 // sweepSpotifyCaches deletes expired Spotify data, which would otherwise stay

@@ -94,6 +94,7 @@ func main() {
 	// Start background token refresh routine
 	startTokenRefreshRoutine()
 	startSpotifyCacheSweeper()
+	startRateLimitSweeper()
 
 	// start results cleanup: remove files older than configured TTL every configured interval
 	resultsDir := "./web/results"
@@ -115,17 +116,18 @@ func main() {
 	addr := ":8080"
 	// Admin area (Discord login) and admin-only Spotify connect (/login, /admin-callback)
 	registerAdminRoutes(http.DefaultServeMux)
+	proxies := loadTrustedProxies()
 	http.HandleFunc("/api/config", cors(configHandler))
-	http.HandleFunc("/api/generate-image", cors(generateImageHandler))
+	http.HandleFunc("/api/generate-image", cors(imageLimit.limit(proxies, generateImageHandler)))
 	http.HandleFunc("/api/version", cors(versionHandler))
-	http.HandleFunc("/api/search", cors(searchHandler))
+	http.HandleFunc("/api/search", cors(searchLimit.limit(proxies, searchHandler)))
 	http.HandleFunc("/api/featured", cors(featuredHandler))
-	http.HandleFunc("/api/albums/", cors(albumTracksHandler))
+	http.HandleFunc("/api/albums/", cors(albumLimit.limit(proxies, albumTracksHandler)))
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
 	http.HandleFunc("/api/stats", cors(statsHandler))
 	http.HandleFunc("/api/banner", cors(bannerHandler))
 	http.HandleFunc("/api/daily", cors(dailyHandler))
-	http.HandleFunc("/api/imprint", imprintHandler)
+	http.HandleFunc("/api/imprint", imprintLimit.limit(proxies, imprintHandler))
 
 	// serve result images (single files only, no listing)
 	http.Handle("/results/", resultsHandler("./web/results"))
@@ -688,6 +690,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, nxt, nil)
 			req.Header.Set("Authorization", "Bearer "+token)
+			otherSpotifyRequests.Add(1)
 			resp, err := http.DefaultClient.Do(req)
 			if err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -710,6 +713,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, prev, nil)
 			req.Header.Set("Authorization", "Bearer "+token)
+			otherSpotifyRequests.Add(1)
 			resp, err := http.DefaultClient.Do(req)
 			if err != nil {
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -798,6 +802,7 @@ func searchHandler(w http.ResponseWriter, r *http.Request) {
 	apiURL := fmt.Sprintf("https://api.spotify.com/v1/search?q=%s&type=%s&limit=%d&offset=%d", urlEncode(q), searchType, limit, offset)
 	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, apiURL, nil)
 	req.Header.Set("Authorization", "Bearer "+token)
+	albumSearchCache.countRequest()
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
@@ -1146,6 +1151,13 @@ func spaHandler(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	
+	// A missing file is a real 404. Answering with index.html makes crawlers
+	// take the start page for e.g. /.well-known/ard.json.
+	if isFilePath(r.URL.Path) {
+		http.NotFound(w, r)
+		return
+	}
+
 	// Fallback to index.html for SPA routing (except for /api and /results)
 	if !strings.HasPrefix(r.URL.Path, "/api") && !strings.HasPrefix(r.URL.Path, "/results") {
 		indexPath := filepath.Join(staticDir, "index.html")
@@ -1157,6 +1169,12 @@ func spaHandler(w http.ResponseWriter, r *http.Request) {
 	
 	// If nothing worked, return 404
 	http.NotFound(w, r)
+}
+
+// isFilePath reports whether a URL path asks for a file rather than a page of
+// the app: page paths such as /stats have no file extension.
+func isFilePath(urlPath string) bool {
+	return strings.HasPrefix(urlPath, "/.well-known/") || filepath.Ext(urlPath) != ""
 }
 
 // proxySpotify forwards a GET to the Spotify API with the stored token.
