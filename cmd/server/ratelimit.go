@@ -11,13 +11,18 @@ import (
 
 // Limits per visitor for the endpoints that cost Spotify requests, computing
 // time or disk space. A visitor can use up burst requests at once and gets one
-// back every interval. People behind the same router share an address, so the
-// limits are far above what one person needs.
+// back every interval. The limits follow what normal use of the site sends, with
+// some room for people behind the same router, who share an address.
 var (
-	searchLimit  = rateLimiter{burst: 60, interval: time.Second}
-	albumLimit   = rateLimiter{burst: 60, interval: 2 * time.Second}
-	imageLimit   = rateLimiter{burst: 10, interval: time.Minute}
-	imprintLimit = rateLimiter{burst: 10, interval: 10 * time.Second}
+	// The live search sends one request per pause in typing. For slow typists
+	// that is every letter, about 3 a second.
+	searchLimit = rateLimiter{burst: 40, interval: time.Second}
+	// Opening an album takes one request, a shared album link two.
+	albumLimit = rateLimiter{burst: 20, interval: 10 * time.Second}
+	// One per finished battle
+	imageLimit = rateLimiter{burst: 5, interval: time.Minute}
+	// One per visit of the page
+	imprintLimit = rateLimiter{burst: 5, interval: time.Minute}
 
 	rateLimiters = []*rateLimiter{&searchLimit, &albumLimit, &imageLimit, &imprintLimit}
 )

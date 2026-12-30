@@ -103,6 +103,33 @@ func TestRateLimiterRefills(t *testing.T) {
 	}
 }
 
+// Normal use of the site must never reach a limit.
+func TestLimitsFitNormalUse(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		limit    *rateLimiter
+		requests int
+		every    time.Duration
+	}{
+		// Counted in a browser: three long titles, 320 ms per letter, are 49 requests
+		{"slow typist searches three long titles", &searchLimit, 49, 320 * time.Millisecond},
+		{"opens an album every 5 seconds for 3 minutes", &albumLimit, 36, 5 * time.Second},
+		{"two people finish a short battle every 2 minutes for 2 hours", &imageLimit, 120, time.Minute},
+		{"finishes five two-song battles in a row", &imageLimit, 5, 5 * time.Second},
+		{"reloads the imprint a few times", &imprintLimit, 5, 2 * time.Second},
+	} {
+		l := rateLimiter{burst: tc.limit.burst, interval: tc.limit.interval}
+		key, now := visitorKey(netip.MustParseAddr("203.0.113.5")), time.Now()
+		for i := range tc.requests {
+			if _, ok := l.allow(key, now); !ok {
+				t.Errorf("%s: request %d of %d refused", tc.name, i+1, tc.requests)
+				break
+			}
+			now = now.Add(tc.every)
+		}
+	}
+}
+
 func TestVisitorKeyGroupsIPv6(t *testing.T) {
 	key := func(s string) netip.Prefix { return visitorKey(netip.MustParseAddr(s)) }
 	if key("2001:db8:1:2::1") != key("2001:db8:1:2:ffff::9") {

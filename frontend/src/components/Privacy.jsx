@@ -86,8 +86,8 @@ function Privacy() {
           <p>
             To protect the service from overload, our server limits how many
             requests can be sent from one IP address. For this it keeps the address
-            and a time value in memory only, usually for a few minutes and at most
-            about eleven. They are not written to disk or combined with what you
+            and a time value in memory only, usually for a minute or two and at
+            most about six. They are not written to disk or combined with what you
             searched for or ranked.
           </p>
         </section>
