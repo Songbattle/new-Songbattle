@@ -322,6 +322,21 @@ input[type='text']::placeholder {
 .progress {
   margin-top: 12px;
   color: var(--muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.key-hint {
+  font-size: 13px;
+}
+
+/* No arrow keys on phones and tablets */
+@media not all and (hover: hover) and (pointer: fine) {
+  .key-hint {
+    display: none;
+  }
 }
 
 .results {
