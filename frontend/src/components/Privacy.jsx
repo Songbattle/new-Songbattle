@@ -55,6 +55,16 @@ function Privacy() {
         </section>
 
         <section className="privacy-section">
+          <h2>Comparison Links</h2>
+          <p>
+            A link for comparing rankings with a friend contains the album and the
+            order of its songs. The comparison is calculated in the browser, and the
+            ranking in the link is not sent to our server. Anyone who has the link
+            can read the ranking.
+          </p>
+        </section>
+
+        <section className="privacy-section">
           <h2>Statistics</h2>
           <p>
             We count how many battles are finished: a total, one number per hour for
