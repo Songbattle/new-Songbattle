@@ -1,0 +1,10 @@
+# Settings for one server only, for example labels.
+# Copy to compose.override.yml: Compose merges it into compose.yml
+# on its own, and git ignores it.
+
+services:
+  songbattle:
+    labels:
+      # Watchtower checks for new images and notifies, but does not update
+      - "com.centurylinklabs.watchtower.enable=true"
+      - "com.centurylinklabs.watchtower.monitor-only=true"

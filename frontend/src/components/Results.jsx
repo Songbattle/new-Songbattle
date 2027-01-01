@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import SharePanel from './SharePanel'
+import { OWN_LIMIT_ERROR, retryHint } from '../utils/api'
 
 function Results({ tracks, albumName, shareUrl, album }) {
   // Album artist, used for the download/share file name
@@ -21,6 +22,7 @@ function Results({ tracks, albumName, shareUrl, album }) {
   const [pageUrl, setPageUrl] = useState(null)
   const [rankedItems, setRankedItems] = useState([])
   const [imageState, setImageState] = useState('loading') // loading | ready | failed
+  const [limitedFor, setLimitedFor] = useState('') // how long to wait if there were too many images
   const [zoomed, setZoomed] = useState(false)
 
   // Close the enlarged image with Escape
@@ -34,6 +36,12 @@ function Results({ tracks, albumName, shareUrl, album }) {
   useEffect(() => {
     generateImage()
   }, [])
+
+  const retryImage = () => {
+    setLimitedFor('')
+    setImageState('loading')
+    generateImage()
+  }
 
   const generateImage = async () => {
     // Once voting is done, the first list of the merge sort holds the indices of
@@ -66,6 +74,10 @@ function Results({ tracks, albumName, shareUrl, album }) {
           if (data.page) setPageUrl(data.page)
           return
         }
+      }
+      if (resp.status === 429) {
+        const body = await resp.json().catch(() => ({}))
+        if (body.error === OWN_LIMIT_ERROR) setLimitedFor(retryHint(resp))
       }
       setImageState('failed')
     } catch (e) {
@@ -112,7 +124,19 @@ function Results({ tracks, albumName, shareUrl, album }) {
               )}
             </div>
           )}
-          {imageState === 'failed' && textResults}
+          {imageState === 'failed' && (
+            <div>
+              {limitedFor && (
+                <div className="search-message" role="status">
+                  Too many ranking images in a short time. You can create yours in {limitedFor}.
+                  <button type="button" className="ghost" onClick={retryImage}>
+                    Try again
+                  </button>
+                </div>
+              )}
+              {textResults}
+            </div>
+          )}
 
           {imageState !== 'loading' && (
             <SharePanel imageUrl={imageState === 'ready' ? imageUrl : null} imageFileName={imageFileName} shareText={shareText} link={link} />

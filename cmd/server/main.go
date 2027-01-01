@@ -91,6 +91,7 @@ func main() {
 	// Start background token refresh routine
 	startTokenRefreshRoutine()
 	startSpotifyCacheSweeper()
+	startRateLimitSweeper()
 
 	// start results cleanup: remove files older than configured TTL every configured interval
 	resultsDir := "./web/results"
@@ -112,20 +113,21 @@ func main() {
 	addr := ":8080"
 	// Admin area (Discord login) and admin-only Spotify connect (/login, /admin-callback)
 	registerAdminRoutes(http.DefaultServeMux)
+	proxies := loadTrustedProxies()
 	http.HandleFunc("/api/config", cors(configHandler))
-	http.HandleFunc("/api/generate-image", cors(generateImageHandler))
+	http.HandleFunc("/api/generate-image", cors(imageLimit.limit(proxies, generateImageHandler)))
 	http.HandleFunc("/api/version", cors(versionHandler))
-	http.HandleFunc("/api/search", cors(searchHandler))
+	http.HandleFunc("/api/search", cors(searchLimit.limit(proxies, searchHandler)))
 	http.HandleFunc("/api/featured", cors(featuredHandler))
-	http.HandleFunc("/api/albums/", cors(albumTracksHandler))
+	http.HandleFunc("/api/albums/", cors(albumLimit.limit(proxies, albumTracksHandler)))
 	http.HandleFunc("/api/token-status", cors(tokenStatusHandler))
 	http.HandleFunc("/api/stats", cors(statsHandler))
 	http.HandleFunc("/api/banner", cors(bannerHandler))
 	http.HandleFunc("/api/daily", cors(dailyHandler))
-	http.HandleFunc("/api/imprint", imprintHandler)
+	http.HandleFunc("/api/imprint", imprintLimit.limit(proxies, imprintHandler))
 
 	// rankings that are stored in the link itself
-	http.HandleFunc("/r/", rankingLinkHandler)
+	http.HandleFunc("/r/", linkLimit.limit(proxies, rankingLinkHandler))
 
 	// Result images and share pages created before /r/ links existed. No new ones
 	// are stored; the cleanup removes the last of them after UPLOAD_TTL_DAYS.

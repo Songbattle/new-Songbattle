@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { FinalShowdown } from './EasterEgg'
 import SpotifyPlayer from './SpotifyPlayer'
+
+// Everything recordVote changes in localStorage
+const VOTE_KEYS = ['lstMember', 'cmp1', 'cmp2', 'head1', 'head2', 'rec', 'nrec', 'equal', 'scores', 'votingIndex']
 
 // Most votes that can still be needed. Merging two lists takes at most one vote
 // less than they have songs together, and fewer once one list runs out, so the
@@ -15,6 +18,8 @@ function maxRemainingVotes(lstMember, { cmp1, cmp2, head1, head2 }) {
 
 function Voting({ tracks, onShowResults }) {
   const [votingIndex, setVotingIndex] = useState(0)
+  // State before each vote, newest last. Kept in memory only, like the battle itself.
+  const history = useRef([])
 
   useEffect(() => {
     const idx = parseInt(localStorage.getItem('votingIndex') || '0', 10)
@@ -71,6 +76,8 @@ function Voting({ tracks, onShowResults }) {
       onShowResults()
       return
     }
+
+    history.current.push(VOTE_KEYS.map((key) => [key, localStorage.getItem(key)]))
 
     // Record score - winnerIdx can be: aIdx, bIdx, [aIdx, bIdx] (both), or null (no opinion)
     if (typeof winnerIdx === 'number') {
@@ -164,7 +171,43 @@ function Voting({ tracks, onShowResults }) {
     }
   }
 
+  const undoVote = () => {
+    const previous = history.current.pop()
+    if (!previous) return
+    previous.forEach(([key, value]) => localStorage.setItem(key, value))
+    setVotingIndex(parseInt(localStorage.getItem('votingIndex'), 10))
+  }
+
   const state = getNextPair()
+
+  // Vote with the left and right arrow keys
+  useEffect(() => {
+    if (!state) return
+    const onKey = (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      // A held key must not vote again and again, and Alt+Left is "back" in browsers
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+      if (e.target.closest?.('input, textarea, select')) return
+      e.preventDefault()
+      recordVote(e.key === 'ArrowLeft' ? state.aIdx : state.bIdx)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  // A click into a Spotify player moves the keyboard focus into its frame, where
+  // the arrow keys never reach this page. Take it back, but only after a mouse
+  // click, so the player stays usable for people who tab into it.
+  useEffect(() => {
+    // Browsers ignore blur() while they are still moving the focus, hence the timeout
+    const onBlur = () => setTimeout(() => {
+      const frame = document.activeElement
+      if (frame?.matches('iframe.player:hover')) frame.blur()
+    })
+    window.addEventListener('blur', onBlur)
+    return () => window.removeEventListener('blur', onBlur)
+  }, [])
+
   if (!state) {
     return null
   }
@@ -219,7 +262,13 @@ function Voting({ tracks, onShowResults }) {
       </div>
 
       <div className="progress">
-        Vote {votingIndex + 1} of {maxVotes > votingIndex + 1 ? 'up to ' : ''}{maxVotes}
+        <span>
+          Vote {votingIndex + 1} of {maxVotes > votingIndex + 1 ? 'up to ' : ''}{maxVotes}
+        </span>
+        <span className="key-hint">Use ← and → to vote</span>
+        <button className="ghost" onClick={undoVote} disabled={votingIndex === 0}>
+          Undo last vote
+        </button>
       </div>
     </div>
   )
