@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
 import api from '../utils/api'
+import Credits from './Credits'
 
 function Footer() {
   const [version, setVersion] = useState(null)
   const [hasImprint, setHasImprint] = useState(false)
+  const [showCredits, setShowCredits] = useState(false)
 
   useEffect(() => {
     loadVersion()
@@ -30,6 +32,7 @@ function Footer() {
         <div className="footer-links">
           <a href="/stats" className="footer-link">Statistics</a>
           <a href="/privacy" className="footer-link">Privacy Policy</a>
+          <button className="footer-link" aria-haspopup="dialog" onClick={() => setShowCredits(true)}>Credits</button>
           {hasImprint && <a href="/imprint" className="footer-link">Imprint</a>}
         </div>
         <div className="footer-version">
@@ -55,6 +58,7 @@ function Footer() {
           This project is not affiliated with, endorsed by, or in any way officially connected with Spotify AB.
         </div>
       </div>
+      {showCredits && <Credits onClose={() => setShowCredits(false)} />}
     </footer>
   )
 }
