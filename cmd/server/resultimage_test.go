@@ -29,7 +29,7 @@ func TestRenderResultImage(t *testing.T) {
 }
 
 func TestRiEllipsize(t *testing.T) {
-	f := riFace("regular", 20)
+	f := newRiFonts().face("regular", 20)
 	if got := riEllipsize(f, "short", 500); got != "short" {
 		t.Fatalf("got %q", got)
 	}
