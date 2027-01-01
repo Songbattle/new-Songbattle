@@ -2,7 +2,7 @@ function Header({ tokenStatus }) {
   return (
     <header>
       <h1 className="brand">
-        <span className="brand-mark" aria-hidden="true">♪</span>
+        <img className="brand-mark" src="/icon.svg" alt="" width="36" height="36" />
         Songbattle
       </h1>
       <div className="top-actions">
