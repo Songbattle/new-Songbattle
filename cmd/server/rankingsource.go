@@ -22,6 +22,17 @@ type rankingSource struct {
 	Artist   string
 	CoverURL string
 	Tracks   map[string]string // track ID -> track name
+	Order    []string          // track IDs in album order
+}
+
+// addTrack appends a track. Like the frontend, it skips tracks without ID or
+// name, so both count the same positions.
+func (s *rankingSource) addTrack(id, name string) {
+	if _, ok := s.Tracks[id]; ok || id == "" || name == "" {
+		return
+	}
+	s.Tracks[id] = name
+	s.Order = append(s.Order, id)
 }
 
 var (
@@ -44,22 +55,27 @@ const (
 	maxRankingImageItems = 500
 )
 
+// cachedRankingSource returns an album that was loaded recently.
+func cachedRankingSource(id string) (*rankingSource, bool) {
+	sourceCacheMu.Lock()
+	defer sourceCacheMu.Unlock()
+	e, ok := sourceCache[id]
+	if !ok || time.Now().After(e.expires) {
+		return nil, false
+	}
+	albumCache.countHit()
+	return e.src, true
+}
+
 // loadRankingSource returns the title, artist, cover and tracks of an album.
 // Results are cached briefly to save Spotify API calls.
 func loadRankingSource(id string) (*rankingSource, error) {
 	if !spotifyIDPattern.MatchString(id) {
 		return nil, fmt.Errorf("invalid id")
 	}
-	key := id
-	now := time.Now()
-
-	sourceCacheMu.Lock()
-	if e, ok := sourceCache[key]; ok && now.Before(e.expires) {
-		sourceCacheMu.Unlock()
-		albumCache.countHit()
-		return e.src, nil
+	if src, ok := cachedRankingSource(id); ok {
+		return src, nil
 	}
-	sourceCacheMu.Unlock()
 
 	var src *rankingSource
 	var err error
@@ -72,6 +88,7 @@ func loadRankingSource(id string) (*rankingSource, error) {
 		return nil, err
 	}
 
+	now := time.Now()
 	sourceCacheMu.Lock()
 	if len(sourceCache) >= sourceCacheMax {
 		for k, e := range sourceCache {
@@ -80,7 +97,7 @@ func loadRankingSource(id string) (*rankingSource, error) {
 			}
 		}
 	}
-	sourceCache[key] = sourceCacheEntry{src: src, expires: now.Add(sourceCacheTTL)}
+	sourceCache[id] = sourceCacheEntry{src: src, expires: now.Add(sourceCacheTTL)}
 	sourceCacheMu.Unlock()
 	return src, nil
 }
@@ -97,7 +114,7 @@ func mockTracks(id string, n int) []map[string]interface{} {
 func mockRankingSource(id string) *rankingSource {
 	src := &rankingSource{Title: "Mock Album " + id, Artist: "Mock Artist", Tracks: map[string]string{}}
 	for _, t := range mockTracks(id, 6) {
-		src.Tracks[t["id"].(string)] = t["name"].(string)
+		src.addTrack(t["id"].(string), t["name"].(string))
 	}
 	return src
 }
@@ -141,9 +158,7 @@ func fetchAlbumSource(id, label string) (*rankingSource, error) {
 		src.CoverURL = album.Images[0].URL
 	}
 	for _, t := range album.Tracks.Items {
-		if t.ID != "" {
-			src.Tracks[t.ID] = t.Name
-		}
+		src.addTrack(t.ID, t.Name)
 	}
 
 	next := album.Tracks.Next
@@ -159,9 +174,7 @@ func fetchAlbumSource(id, label string) (*rankingSource, error) {
 			return nil, err
 		}
 		for _, t := range p.Items {
-			if t.ID != "" {
-				src.Tracks[t.ID] = t.Name
-			}
+			src.addTrack(t.ID, t.Name)
 		}
 		next = p.Next
 	}

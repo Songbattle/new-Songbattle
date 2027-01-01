@@ -18,6 +18,7 @@ export default defineConfig({
       '/login': 'http://localhost:8080',
       '/admin-callback': 'http://localhost:8080',
       '/results': 'http://localhost:8080',
+      '/r/': 'http://localhost:8080',
     },
   },
 })

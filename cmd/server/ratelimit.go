@@ -24,10 +24,13 @@ var (
 	albumLimit = rateLimiter{burst: 20, interval: 10 * time.Second}
 	// One per finished battle
 	imageLimit = rateLimiter{burst: 5, interval: time.Minute}
+	// Opening a ranking link takes one request, its images one each. Cloudflare
+	// answers repeated image requests itself.
+	linkLimit = rateLimiter{burst: 30, interval: 2 * time.Second}
 	// One per visit of the page
 	imprintLimit = rateLimiter{burst: 5, interval: time.Minute}
 
-	rateLimiters = []*rateLimiter{&searchLimit, &albumLimit, &imageLimit, &imprintLimit}
+	rateLimiters = []*rateLimiter{&searchLimit, &albumLimit, &imageLimit, &linkLimit, &imprintLimit}
 )
 
 const (

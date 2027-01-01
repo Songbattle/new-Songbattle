@@ -58,12 +58,13 @@ func TestGenerateImageHandlerRejectsMadeUpContent(t *testing.T) {
 	}
 
 	// Mock mode: album "alb1" has tracks alb1-tr1 .. alb1-tr6.
-	if rec := post(map[string]interface{}{"type": "album", "id": "alb1", "trackIds": []string{"alb1-tr3", "alb1-tr1"}}); rec.Code != http.StatusOK {
+	if rec := post(map[string]interface{}{"type": "album", "id": "alb1", "trackIds": []string{"alb1-tr3", "alb1-tr1", "alb1-tr2", "alb1-tr6", "alb1-tr5", "alb1-tr4"}}); rec.Code != http.StatusOK {
 		t.Fatalf("valid ranking: got %d %s", rec.Code, rec.Body)
 	}
 
 	bad := map[string]map[string]interface{}{
 		"made-up track":   {"type": "album", "id": "alb1", "trackIds": []string{"alb1-tr1", "Never Gonna Give You Up"}},
+		"missing tracks":  {"type": "album", "id": "alb1", "trackIds": []string{"alb1-tr3", "alb1-tr1"}},
 		"duplicate track": {"type": "album", "id": "alb1", "trackIds": []string{"alb1-tr1", "alb1-tr1"}},
 		"invalid id":      {"type": "album", "id": "../etc", "trackIds": []string{"x"}},
 		"invalid type":    {"type": "artist", "id": "abc", "trackIds": []string{"x"}},

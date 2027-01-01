@@ -2,15 +2,12 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
-	"image/png"
 	"io"
 	"log"
 	"net/http"
@@ -129,7 +126,12 @@ func main() {
 	http.HandleFunc("/api/daily", cors(dailyHandler))
 	http.HandleFunc("/api/imprint", imprintLimit.limit(proxies, imprintHandler))
 
-	// serve result images (single files only, no listing)
+	// rankings that are stored in the link itself
+	http.HandleFunc("/r/", linkLimit.limit(proxies, rankingLinkHandler))
+
+	// Result images and share pages created before /r/ links existed. No new ones
+	// are stored; the cleanup removes the last of them after UPLOAD_TTL_DAYS.
+	// Single files only, no listing.
 	http.Handle("/results/", resultsHandler("./web/results"))
 
 	// share pages with link preview tags for result images
@@ -885,7 +887,7 @@ func versionHandler(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, response)
 }
 
-// generateImageHandler generates a results image server-side
+// generateImageHandler returns the links to a finished ranking and its image
 func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
@@ -931,61 +933,24 @@ func generateImageHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// The frontend requests the image once, when a battle is finished.
+	code, err := encodeRanking(src, req.TrackIDs)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "every track of the album must be ranked once"})
+		return
+	}
+
+	// The frontend requests the link once, when a battle is finished.
 	recordBattle()
 
-	resultsDir := "./web/results"
-	if err := os.MkdirAll(resultsDir, 0755); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "cannot create results dir"})
-		return
-	}
-	
-	// Fetch the album cover (optional) and render the image
-	var cover image.Image
-	if src.CoverURL != "" && isSpotifyImageURL(src.CoverURL) {
-		cover = fetchCoverImage(src.CoverURL)
-	}
-	img := renderResultImage(src.Title, src.Artist, items, cover, os.Getenv("SHARE_URL"))
-	
-	// Save to file
-	// Generate filename: albumId_randomstring.png
-	albumIDSafe := sanitizeFilename(req.ID)
-	if albumIDSafe == "" {
-		albumIDSafe = "unknown"
-	}
-	randomStr := generateRandomString(8)
-	fn := fmt.Sprintf("%s_%s.png", albumIDSafe, randomStr)
-	full := filepath.Join(resultsDir, fn)
-	
-	f, err := os.Create(full)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "cannot create file"})
-		return
-	}
-	defer f.Close()
-	
-	if err := png.Encode(f, img); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "cannot encode image"})
-		return
-	}
-	
-	// Share page with Open Graph tags so link previews (Bluesky, X, ...) show the image
-	id := strings.TrimSuffix(fn, ".png")
-	top := ""
-	if len(items) > 0 {
-		top = items[0].Name
-	}
-	writeShareAssets(resultsDir, id, img, shareMeta{
-		Title: src.Title, AlbumID: req.ID, Type: req.Type, Tracks: len(items), Top: top,
-	})
+	// The link carries the ranking itself. Page and images are built from it
+	// when they are opened (see rankinglink.go), so nothing is stored here.
+	page := "/r/" + req.ID + "/" + code
+	url := page + ".png"
 
-	// Return relative URL (browser will use correct base)
-	url := "/results/" + fn
-	
 	// Send Discord notification
 	go notifyDiscordImageGenerated(src.Title, len(items), url, r)
-	
-	writeJSON(w, http.StatusOK, map[string]string{"url": url, "page": "/s/" + id})
+
+	writeJSON(w, http.StatusOK, map[string]string{"url": url, "page": page})
 }
 
 // fetchCoverImage downloads and decodes the album cover. Returns nil on error.
@@ -1007,39 +972,6 @@ func fetchCoverImage(coverURL string) image.Image {
 		return nil
 	}
 	return img
-}
-
-// generateRandomString generates a cryptographically secure random hex string
-func generateRandomString(length int) string {
-	bytes := make([]byte, length/2+1)
-	if _, err := rand.Read(bytes); err != nil {
-		// Fallback to timestamp if crypto/rand fails
-		return fmt.Sprintf("%x", time.Now().UnixNano())[:length]
-	}
-	return hex.EncodeToString(bytes)[:length]
-}
-
-// sanitizeFilename removes/replaces characters that are unsafe for filenames
-func sanitizeFilename(s string) string {
-	// Replace common unsafe characters with underscore
-	replacer := strings.NewReplacer(
-		"/", "_",
-		"\\", "_",
-		":", "_",
-		"*", "_",
-		"?", "_",
-		"\"", "_",
-		"<", "_",
-		">", "_",
-		"|", "_",
-		" ", "_",
-	)
-	clean := replacer.Replace(s)
-	// Limit length
-	if len(clean) > 50 {
-		clean = clean[:50]
-	}
-	return clean
 }
 
 // startUploadsCleanup starts a background goroutine that periodically

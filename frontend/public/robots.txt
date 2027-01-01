@@ -1,4 +1,4 @@
-# Don't block /results/ or /s/ here: crawlers must be able to fetch them to see
+# Don't block /r/, /s/ or /results/ here: crawlers must be able to fetch them to see
 # their noindex header, and link previews need the images.
 User-agent: *
 Allow: /

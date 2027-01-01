@@ -31,9 +31,9 @@ func TestSharePage(t *testing.T) {
 	publicURL = "https://songbattle.example"
 	defer func() { publicURL = "" }()
 
-	img := image.NewRGBA(image.Rect(0, 0, 1080, 1500))
-	writeShareAssets("./web/results", "abc_1234", img, shareMeta{Title: `Album <"x">`, AlbumID: "abc", Type: "album", Top: "Song"})
-	if _, err := os.Stat(filepath.Join("web/results", "abc_1234_og.jpg")); err != nil {
+	// Links from before /r/ existed must work until their files are cleaned up.
+	meta := `{"title":"Album <\"x\">","albumId":"abc","type":"album","tracks":1,"top":"Song"}`
+	if err := os.WriteFile(filepath.Join("web/results", "abc_1234.json"), []byte(meta), 0644); err != nil {
 		t.Fatal(err)
 	}
 

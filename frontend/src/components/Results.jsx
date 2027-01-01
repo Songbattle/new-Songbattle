@@ -89,7 +89,7 @@ function Results({ tracks, albumName, shareUrl, album }) {
   const pageLink = pageUrl ? window.location.origin + pageUrl : ''
 
   const shareText = `I ranked the songs in "${albumName}" by their awesomeness! 🎵`
-  // Social intents can't attach files. The share page (/s/...) carries Open Graph
+  // Social intents can't attach files. The share page (/r/...) carries Open Graph
   // tags, so Bluesky, X, WhatsApp etc. show the ranking image as the link preview.
   // It must be the only link in the text: Bluesky builds the card from the first link.
   const imageLink = imageUrl ? (imageUrl.startsWith('/') ? window.location.origin + imageUrl : imageUrl) : ''
