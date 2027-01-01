@@ -7,8 +7,6 @@ import (
 	"strings"
 
 	"golang.org/x/image/draw"
-	"golang.org/x/image/font"
-	"golang.org/x/image/math/fixed"
 	"golang.org/x/image/vector"
 )
 
@@ -166,7 +164,7 @@ func renderResultImage(title, artist string, items []resultItem, cover image.Ima
 		u := strings.TrimPrefix(strings.TrimPrefix(shareURL, "https://"), "http://")
 		u = strings.TrimSuffix(u, "/")
 		u = riEllipsize(urlFace, u, riWidth-riPad*2-260)
-		w := font.MeasureString(urlFace, u).Ceil()
+		w := urlFace.measure(u)
 		riDrawText(img, urlFace, u, riWidth-riPad-w, fy, riMuted)
 	}
 
@@ -357,43 +355,8 @@ func riPremul(c color.RGBA) color.RGBA {
 	return color.RGBA{uint8(uint32(c.R) * a / 255), uint8(uint32(c.G) * a / 255), uint8(uint32(c.B) * a / 255), c.A}
 }
 
-func riDrawText(img *image.RGBA, f font.Face, s string, x, baseline int, col color.Color) {
-	d := &font.Drawer{Dst: img, Src: image.NewUniform(col), Face: f, Dot: fixed.P(x, baseline)}
-	d.DrawString(s)
-}
-
-func riDrawTextCentered(img *image.RGBA, f font.Face, s string, cx, baseline int, col color.Color) {
-	w := font.MeasureString(f, s).Ceil()
-	riDrawText(img, f, s, cx-w/2, baseline, col)
-}
-
-// riDrawSpaced draws text with extra letter spacing (for small caps labels).
-func riDrawSpaced(img *image.RGBA, f font.Face, s string, x, baseline int, col color.Color, spacing int) {
-	d := &font.Drawer{Dst: img, Src: image.NewUniform(col), Face: f, Dot: fixed.P(x, baseline)}
-	for _, r := range s {
-		d.DrawString(string(r))
-		d.Dot.X += fixed.I(spacing)
-	}
-}
-
-// riEllipsize shortens s with "…" so it fits into maxW pixels.
-func riEllipsize(f font.Face, s string, maxW int) string {
-	if font.MeasureString(f, s).Ceil() <= maxW {
-		return s
-	}
-	runes := []rune(s)
-	for len(runes) > 0 {
-		runes = runes[:len(runes)-1]
-		c := strings.TrimRight(string(runes), " -–,(") + "…"
-		if font.MeasureString(f, c).Ceil() <= maxW {
-			return c
-		}
-	}
-	return "…"
-}
-
 // riWrap word-wraps s into at most maxLines lines of maxW pixels.
-func riWrap(f font.Face, s string, maxW, maxLines int) []string {
+func riWrap(f *riFace, s string, maxW, maxLines int) []string {
 	words := strings.Fields(s)
 	if len(words) == 0 {
 		return []string{""}
@@ -405,7 +368,7 @@ func riWrap(f font.Face, s string, maxW, maxLines int) []string {
 		if cur != "" {
 			next = cur + " " + w
 		}
-		if font.MeasureString(f, next).Ceil() <= maxW || cur == "" {
+		if f.measure(next) <= maxW || cur == "" {
 			cur = next
 			continue
 		}
