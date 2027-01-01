@@ -5,14 +5,9 @@ import (
 	"image"
 	"image/color"
 	"strings"
-	"sync"
 
 	"golang.org/x/image/draw"
 	"golang.org/x/image/font"
-	"golang.org/x/image/font/gofont/gobold"
-	"golang.org/x/image/font/gofont/gomedium"
-	"golang.org/x/image/font/gofont/goregular"
-	"golang.org/x/image/font/opentype"
 	"golang.org/x/image/math/fixed"
 	"golang.org/x/image/vector"
 )
@@ -43,52 +38,15 @@ const (
 	riCoverSize = 300
 )
 
-var (
-	riFontsOnce sync.Once
-	riFontReg   *opentype.Font
-	riFontMed   *opentype.Font
-	riFontBold  *opentype.Font
-	riFaceCache = map[string]font.Face{}
-	riFaceMu    sync.Mutex
-)
-
-func riLoadFonts() {
-	riFontsOnce.Do(func() {
-		riFontReg, _ = opentype.Parse(goregular.TTF)
-		riFontMed, _ = opentype.Parse(gomedium.TTF)
-		riFontBold, _ = opentype.Parse(gobold.TTF)
-	})
-}
-
-// riFace returns a cached font face for the given weight and size.
-func riFace(weight string, size float64) font.Face {
-	riLoadFonts()
-	key := fmt.Sprintf("%s-%.1f", weight, size)
-	riFaceMu.Lock()
-	defer riFaceMu.Unlock()
-	if f, ok := riFaceCache[key]; ok {
-		return f
-	}
-	src := riFontReg
-	switch weight {
-	case "bold":
-		src = riFontBold
-	case "medium":
-		src = riFontMed
-	}
-	f, err := opentype.NewFace(src, &opentype.FaceOptions{Size: size, DPI: 72, Hinting: font.HintingFull})
-	if err != nil {
-		return nil
-	}
-	riFaceCache[key] = f
-	return f
-}
-
 // renderResultImage draws the "My Favorite Ranking" share image.
 // cover may be nil when the album art could not be fetched.
 // artist is optional and shown below the title.
 func renderResultImage(title, artist string, items []resultItem, cover image.Image, shareURL string) *image.RGBA {
-	riLoadFonts()
+	texts := []string{title, artist}
+	for _, it := range items {
+		texts = append(texts, it.Name)
+	}
+	fonts := newRiFonts(texts...)
 
 	// Row layout gets more compact for long albums so the image stays shareable.
 	rowH, rowGap, nameSize := 84, 14, 32.0
@@ -97,7 +55,7 @@ func renderResultImage(title, artist string, items []resultItem, cover image.Ima
 	}
 	topRowH := rowH + 20
 
-	titleFace := riFace("bold", 54)
+	titleFace := fonts.face("bold", 54)
 	textW := riWidth - riPad*2 - riCoverSize - 48
 	artist = strings.TrimSpace(artist)
 	maxTitleLines := 3
@@ -151,16 +109,16 @@ func renderResultImage(title, artist string, items []resultItem, cover image.Ima
 		draw.DrawMask(img, coverRect, scaled, image.Point{}, mask, image.Point{}, draw.Over)
 	} else {
 		riFillRoundRect(img, coverRect, 24, color.RGBA{29, 185, 84, 60})
-		f := riFace("bold", 140)
+		f := fonts.face("bold", 140)
 		riDrawTextCentered(img, f, "♪", coverRect.Min.X+riCoverSize/2, coverRect.Min.Y+riCoverSize/2+48, riWhite)
 	}
 
 	// Header text, vertically centered next to the cover.
 	textX := riPad + riCoverSize + 48
-	labelFace := riFace("bold", 22)
-	metaFace := riFace("regular", 26)
+	labelFace := fonts.face("bold", 22)
+	metaFace := fonts.face("regular", 26)
 	titleLineH := 64
-	artistFace := riFace("medium", 32)
+	artistFace := fonts.face("medium", 32)
 	artistH := 0
 	if artist != "" {
 		artistH = 46
@@ -194,17 +152,17 @@ func renderResultImage(title, artist string, items []resultItem, cover image.Ima
 			h = topRowH
 		}
 		row := image.Rect(riPad, y, riWidth-riPad, y+h)
-		riDrawRow(img, row, it, i, nameSize)
+		riDrawRow(img, fonts, row, it, i, nameSize)
 		y += h + rowGap
 	}
 
 	// Footer: brand on the left, share URL on the right.
 	fy := height - footerH + 72
-	brandFace := riFace("bold", 28)
+	brandFace := fonts.face("bold", 28)
 	riFillCircle(img, float32(riPad+9), float32(fy-10), 9, riAccent)
 	riDrawText(img, brandFace, "Songbattle", riPad+30, fy, riWhite)
 	if shareURL != "" {
-		urlFace := riFace("regular", 24)
+		urlFace := fonts.face("regular", 24)
 		u := strings.TrimPrefix(strings.TrimPrefix(shareURL, "https://"), "http://")
 		u = strings.TrimSuffix(u, "/")
 		u = riEllipsize(urlFace, u, riWidth-riPad*2-260)
@@ -216,7 +174,7 @@ func renderResultImage(title, artist string, items []resultItem, cover image.Ima
 }
 
 // riDrawRow draws one ranked track: a rounded card, a rank badge and the name.
-func riDrawRow(img *image.RGBA, row image.Rectangle, it resultItem, idx int, nameSize float64) {
+func riDrawRow(img *image.RGBA, fonts *riFonts, row image.Rectangle, it resultItem, idx int, nameSize float64) {
 	h := row.Dy()
 	medal := []color.RGBA{riGold, riSilver, riBronze}
 
@@ -247,7 +205,7 @@ func riDrawRow(img *image.RGBA, row image.Rectangle, it resultItem, idx int, nam
 	if len(rankStr) > 1 {
 		badgeSize = float64(r) * 0.8
 	}
-	badgeFace := riFace("bold", badgeSize)
+	badgeFace := fonts.face("bold", badgeSize)
 	if idx < 3 {
 		riFillCircle(img, cx, cy, r, medal[idx])
 		riDrawTextCentered(img, badgeFace, rankStr, int(cx), int(cy)+int(badgeSize*0.36), riRankDark)
@@ -267,7 +225,7 @@ func riDrawRow(img *image.RGBA, row image.Rectangle, it resultItem, idx int, nam
 		weight = "regular"
 		col = color.RGBA{214, 222, 232, 255}
 	}
-	f := riFace(weight, size)
+	f := fonts.face(weight, size)
 	nx := int(cx+r) + 26
 	maxW := row.Max.X - 32 - nx
 	name := riEllipsize(f, it.Name, maxW)
