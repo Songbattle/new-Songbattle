@@ -45,6 +45,7 @@ func main() {
 	discordWebhookURL = os.Getenv("DISCORD_WEBHOOK_URL")
 	initAdminConfig()
 	logImprintStatus()
+	logAdsenseStatus()
 	// Load persisted token if available
 	if err := loadTokenFromFile(); err != nil {
 		log.Printf("Warning: could not load token from file: %v", err)
@@ -139,6 +140,8 @@ func main() {
 	http.HandleFunc("/.well-known/traffic-advice", trafficAdviceHandler)
 
 	http.HandleFunc("/imprint", imprintPageHandler)
+
+	http.HandleFunc("/ads.txt", adsTxtHandler)
 
 	// static files - serve built React app from web/dist with SPA fallback
 	http.HandleFunc("/", spaHandler)
@@ -870,6 +873,7 @@ func configHandler(w http.ResponseWriter, r *http.Request) {
 		"share_url":          share,
 		"imprint":            len(imprintMissing()) == 0,
 		"turnstile_site_key": loadTurnstile().siteKey,
+		"adsense":            adsenseForPage(),
 	})
 }
 

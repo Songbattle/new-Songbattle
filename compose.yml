@@ -34,6 +34,10 @@ services:
       - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
 
+      # Optional: Google AdSense below the search, only shown when both are set
+      - ADSENSE_CLIENT=${ADSENSE_CLIENT:-}
+      - ADSENSE_SLOT=${ADSENSE_SLOT:-}
+
       # Optional: Where the visitor's IP address (CF-Connecting-IP) is accepted from, for the rate limit
       - TRUSTED_PROXIES=${TRUSTED_PROXIES:-cloudflared}
 

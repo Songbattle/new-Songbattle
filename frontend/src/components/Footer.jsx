@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react'
 import api from '../utils/api'
+import { openAdSettings, useAds } from '../utils/ads'
+import AdConsent from './AdConsent'
 import Credits from './Credits'
 
-function Footer() {
+function Footer({ askForAds = false }) {
+  const { unit: adsOn } = useAds()
   const [version, setVersion] = useState(null)
   const [hasImprint, setHasImprint] = useState(false)
   const [showCredits, setShowCredits] = useState(false)
@@ -34,6 +37,7 @@ function Footer() {
           <a href="/privacy" className="footer-link">Privacy Policy</a>
           <button className="footer-link" aria-haspopup="dialog" onClick={() => setShowCredits(true)}>Credits</button>
           {hasImprint && <a href="/imprint" className="footer-link">Imprint</a>}
+          {adsOn && <button className="footer-link" onClick={openAdSettings}>Ad settings</button>}
         </div>
         <div className="footer-version">
           <span className="version-label">Version:</span>{' '}
@@ -58,6 +62,7 @@ function Footer() {
           This project is not affiliated with, endorsed by, or in any way officially connected with Spotify AB.
         </div>
       </div>
+      <AdConsent ask={askForAds} />
       {showCredits && <Credits onClose={() => setShowCredits(false)} />}
     </footer>
   )
