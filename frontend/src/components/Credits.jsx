@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useAds } from '../utils/ads'
 
 const OFL = { license: 'SIL OFL 1.1', licenseUrl: 'https://openfontlicense.org/open-font-license-official-text/' }
 
@@ -70,6 +71,7 @@ const CREDITS = [
     items: [
       { name: 'Spotify', by: 'Music data, covers and players', url: 'https://www.spotify.com' },
       { name: 'Cloudflare', by: 'Delivery and bot protection', url: 'https://www.cloudflare.com' },
+      { name: 'Google AdSense', by: 'Ads, only if you accept them', url: 'https://adsense.google.com', onlyWithAds: true },
       { name: 'Lorem Picsum', by: 'Placeholder for missing covers', url: 'https://picsum.photos' },
     ],
   },
@@ -84,6 +86,7 @@ function ExternalLink({ href, children }) {
 }
 
 function Credits({ onClose }) {
+  const { unit: adsOn } = useAds()
   const dialogRef = useRef(null)
 
   // showModal keeps the focus inside, closes on Escape and returns the focus
@@ -112,7 +115,7 @@ function Credits({ onClose }) {
             <section key={group.title}>
               <h3>{group.title}</h3>
               <ul>
-                {group.items.map((item) => (
+                {group.items.filter((item) => adsOn || !item.onlyWithAds).map((item) => (
                   <li key={item.name}>
                     <div>
                       <ExternalLink href={item.url}>{item.name}</ExternalLink>

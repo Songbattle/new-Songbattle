@@ -1,9 +1,20 @@
+import { useEffect, useRef } from 'react'
+import { useAds } from '../utils/ads'
+
 function Privacy() {
+  const { unit: adsOn } = useAds()
+  const adsRef = useRef(null)
+
+  // The section appears only after the settings are loaded, too late for the browser to jump to it
+  useEffect(() => {
+    if (adsOn && window.location.hash === '#ads') adsRef.current?.scrollIntoView()
+  }, [adsOn])
+
   return (
     <main className="privacy-page">
       <div className="privacy-container">
         <h1>Privacy Policy</h1>
-        <p className="privacy-date">Last updated: December 29, 2026</p>
+        <p className="privacy-date">Last updated: January 2, 2027</p>
         
         <section className="privacy-section">
           <h2>Data Collection</h2>
@@ -68,12 +79,76 @@ function Privacy() {
         <section className="privacy-section">
           <h2>Cookies</h2>
           <p>
-            Songbattle does not set its own tracking cookies, and we do not use
-            advertising. Only the site operator's admin login uses its own cookie.
+            Songbattle does not set its own tracking cookies
+            {adsOn
+              ? '. Google sets advertising cookies, but only if you accept ads (see "Advertising"). '
+              : ', and we do not use advertising. '}
+            Only the site operator's admin login uses its own cookie.
             Third-party services such as Cloudflare and the Spotify player may set
             cookies (see below).
           </p>
         </section>
+
+        {adsOn && (
+          <section className="privacy-section" id="ads" ref={adsRef}>
+            <h2>Advertising</h2>
+            <p>
+              We use Google AdSense to show an ad below the search on the start
+              page. In the European Economic Area, its provider is Google Ireland
+              Limited. Ads are only loaded if you accept them (your consent, Art.
+              6(1)(a) GDPR). If you decline or do not answer, nothing is loaded from
+              Google's ad service.
+            </p>
+            <p>
+              If you accept, Google and other third-party vendors store and read
+              cookies on your device. They receive your IP address and technical
+              data such as your browser type and the page you visit. We ask Google
+              for non-personalized ads only. According to Google, these are chosen
+              by the content of the page and your approximate location, not by your
+              past behavior, and the cookies are used to limit how often you see an
+              ad and for combined reports on ads. They are also used against fraud
+              and abuse. Google may process the data outside the European Union, for
+              example in the United States.
+            </p>
+            <p>
+              Your browser's local storage keeps your choice and when you made it,
+              so that we do not have to ask each time. We ask again after about six
+              months. You can change your choice at any time with "Ad settings" at
+              the bottom of every page. The page then reloads without ads, and we
+              delete the cookies Google has set for our site. You can delete cookies
+              of other sites, such as doubleclick.net, in your browser.
+            </p>
+            <p>
+              Please refer to{' '}
+              <a
+                href="https://policies.google.com/technologies/partner-sites"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="privacy-link"
+              >
+                how Google uses data from sites that use its services
+              </a>
+              ,{' '}
+              <a
+                href="https://support.google.com/adsense/answer/9012903"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="privacy-link"
+              >
+                Google's ad partners
+              </a>{' '}
+              and your{' '}
+              <a
+                href="https://www.google.com/settings/ads"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="privacy-link"
+              >
+                Google Ads Settings
+              </a>.
+            </p>
+          </section>
+        )}
 
         <section className="privacy-section">
           <h2>Server Logs</h2>

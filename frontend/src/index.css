@@ -1770,3 +1770,70 @@ a.share-main:hover {
   .share-badge { transition: none; }
   .share-networks a:hover .share-badge { transform: none; }
 }
+
+/* Ad below the search and the question whether to load it */
+.ad-slot {
+  margin-top: 16px;
+  text-align: center;
+}
+
+.ad-slot:has(ins[data-ad-status^='unfill']) {
+  display: none;
+}
+
+.ad-label {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ad-slot .adsbygoogle {
+  display: block;
+  min-height: 90px;
+}
+
+.ad-consent {
+  position: fixed;
+  z-index: 50;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  max-width: 640px;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  margin: 0 auto;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: #111c2e;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+
+.ad-consent:focus {
+  outline: none;
+}
+
+.ad-consent h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.ad-consent p {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.ad-consent a {
+  color: var(--accent);
+}
+
+.ad-consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ad-consent-actions button {
+  flex: 1;
+}

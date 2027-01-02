@@ -14,6 +14,7 @@ import Privacy from './components/Privacy'
 import Admin from './components/Admin'
 import Stats from './components/Stats'
 import Imprint from './components/Imprint'
+import AdSlot from './components/AdSlot'
 
 // Efficient merge-sort based voting - only necessary comparisons
 function generateVotingPairs(tracks) {
@@ -306,6 +307,7 @@ function App() {
             {!currentAlbum && tokenStatus !== false && <AlbumBanner onSelect={handleSelectAlbum} />}
             {!currentAlbum && tokenStatus !== false && <DailyBattle onSelectAlbum={handleSelectAlbum} />}
             {!currentAlbum && <SearchPanel onSelectAlbum={handleSelectAlbum} tokenStatus={tokenStatus} showIntro={!currentAlbum} loginInfo={loginInfo} />}
+            {!currentAlbum && tokenStatus && <AdSlot />}
 
             {currentAlbum && (
               <AlbumView
@@ -334,7 +336,7 @@ function App() {
         </main>
       </div>
       
-      <Footer />
+      <Footer askForAds={!currentAlbum && tokenStatus === true} />
     </div>
   )
 }
